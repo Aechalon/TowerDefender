@@ -6,7 +6,8 @@ public class Player : MonoBehaviour
 
     static public Player Instance { get; private set; }
     public GateUnit[] SavedGateUnit = new GateUnit[4]; 
-    public int OwnedCoin;
+    public int OwnedCoin = 0;
+    public int CurrentWave = 0;
 
     public void AddCoin(int coin) => OwnedCoin += coin;
     
@@ -30,6 +31,7 @@ public class Player : MonoBehaviour
         if(playerData != null)
         {
             OwnedCoin = playerData.OwnedCoin;
+            CurrentWave = playerData.CurrentWave;
             SavedGateUnit = playerData.SavedGateUnit;
             return true;
         }
@@ -42,8 +44,8 @@ public class Player : MonoBehaviour
 
     private void Awake()
     {
-        if(!LoadData())
-            SaveData();
+        Player.Instance = this;
+        if(!LoadData()) SaveData();
     }
 
 }

@@ -5,19 +5,23 @@ using UnityEngine;
 public static class SaveManager
 {
     private const string OwnedCoinKey = "OwnedCoin_KEY";
+    private const string CurrentWaveKey = "CurrentWave_KEY";
     private const string OwnedUnitsKey = "OwnedUnits_KEY";
     private const string ArcherHeroDataName = "ARCH"; 
     private const string BomberHeroDataName = "BOMB"; 
     private const string HealerHeroDataName = "HEAL"; 
     private const string NoHeroDataName = "EMPT"; 
-    static int OwnedCoin;
+    static int OwnedCoin = 0;
+    static int CurrentWave = 0;
     static string OwnedUnit;
 
     public static void SaveData(Player player)
     {
         OwnedCoin = player.OwnedCoin;
+        CurrentWave = player.CurrentWave;
         OwnedUnit = ConvertUnitToStringData(player.SavedGateUnit);
         PlayerPrefs.SetInt(OwnedCoinKey, OwnedCoin);
+        PlayerPrefs.SetInt(CurrentWaveKey, CurrentWave);
         PlayerPrefs.SetString(OwnedUnitsKey, OwnedUnit);
         PlayerPrefs.Save();
     }
@@ -29,6 +33,7 @@ public static class SaveManager
         Player playerData = new Player
         {
             OwnedCoin = PlayerPrefs.GetInt(OwnedCoinKey),
+            CurrentWave = PlayerPrefs.GetInt(CurrentWaveKey),
             SavedGateUnit = ConvertStringDataToUnit(PlayerPrefs.GetString(OwnedUnitsKey))
         };
         return playerData;

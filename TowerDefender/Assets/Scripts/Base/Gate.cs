@@ -11,8 +11,8 @@ public class Gate : MonoBehaviour
     public UnitHandler Handler { get; private set; }
     public HealthSystem HealthSystem { get; private set; }
     public int Health {  get; private set; }
-    public int AllowedArchers = 0;
-    public int AllowedCannons = 0;
+    [HideInInspector] public int AllowedArchers = 0;
+    [HideInInspector] public int AllowedCannons = 0;
 
     private HealthBar _healthBar;
     private Transform _currentTargetTransform;
