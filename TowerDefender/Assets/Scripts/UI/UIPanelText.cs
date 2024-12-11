@@ -22,10 +22,10 @@ public class UIPanelText : MonoBehaviour
         switch (_gamePanelType)
         {
             case GamePanelType.Gold:
-                TextLabel.text = Player.Instance.OwnedCoin.ToString("00");
+                TextLabel.text = Player.Instance.OwnedGold.ToString("00");
                 break;
             case GamePanelType.Wave:
-                TextLabel.text = Player.Instance.OwnedCoin.ToString();
+                TextLabel.text = Player.Instance.CurrentWave.ToString();
                 break;
         }
     }

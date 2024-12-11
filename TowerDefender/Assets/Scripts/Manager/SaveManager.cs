@@ -4,40 +4,56 @@ using UnityEngine;
 
 public static class SaveManager
 {
-    private const string OwnedCoinKey = "OwnedCoin_KEY";
+    private const string PlayerIDKey = "PlayerID_KEY";
+    private const string OwnedGoldKey = "OwnedGold_KEY";
     private const string CurrentWaveKey = "CurrentWave_KEY";
-    private const string OwnedUnitsKey = "OwnedUnits_KEY";
+    private const string LevelColorKey = "LevelColor_KEY";
+    private const string UnitKey = "Unit_KEY";
+    private const string UnitLevelKey = "UnitLevel_KEY";
     private const string ArcherHeroDataName = "ARCH"; 
     private const string BomberHeroDataName = "BOMB"; 
     private const string HealerHeroDataName = "HEAL"; 
-    private const string NoHeroDataName = "EMPT"; 
-    static int OwnedCoin = 0;
-    static int CurrentWave = 0;
+    private const string NoHeroDataName = "EMPT";
     static string OwnedUnit;
+    static string UnitLevel;
 
     public static void SaveData(Player player)
     {
-        OwnedCoin = player.OwnedCoin;
-        CurrentWave = player.CurrentWave;
-        OwnedUnit = ConvertUnitToStringData(player.SavedGateUnit);
-        PlayerPrefs.SetInt(OwnedCoinKey, OwnedCoin);
-        PlayerPrefs.SetInt(CurrentWaveKey, CurrentWave);
-        PlayerPrefs.SetString(OwnedUnitsKey, OwnedUnit);
+        UnitLevel = ConvertUnitLevelToStringData(player.UnitLevel);
+        PlayerPrefs.SetInt(PlayerIDKey, player.PlayerID);
+        OwnedUnit = ConvertUnitToStringData(player.OwnedGateUnit);
+        PlayerPrefs.SetInt(OwnedGoldKey, player.OwnedGold);
+        PlayerPrefs.SetInt(CurrentWaveKey, player.CurrentWave);
+        PlayerPrefs.SetString(UnitKey, OwnedUnit);
+        PlayerPrefs.SetString(UnitLevelKey, UnitLevel);
         PlayerPrefs.Save();
     }
 
     public static Player LoadData()
     {
-        if(!PlayerPrefs.HasKey(OwnedCoinKey))
+        if(!PlayerPrefs.HasKey(PlayerIDKey))
             return null;
         Player playerData = new Player
         {
-            OwnedCoin = PlayerPrefs.GetInt(OwnedCoinKey),
+            OwnedGold = PlayerPrefs.GetInt(OwnedGoldKey),
             CurrentWave = PlayerPrefs.GetInt(CurrentWaveKey),
-            SavedGateUnit = ConvertStringDataToUnit(PlayerPrefs.GetString(OwnedUnitsKey))
+            OwnedGateUnit = ConvertStringDataToUnit(PlayerPrefs.GetString(UnitKey)),
+            UnitLevel = ConvertStringDataToUnitLevel(PlayerPrefs.GetString(UnitLevelKey)),
+
         };
         return playerData;
      
+    }
+
+    #region "String Data Conversion Process"
+
+    private static string ConvertUnitLevelToStringData(int[] unitLevel)
+    {
+        string UnitLevelStringData = string.Empty;
+        for (int i = 0; i < unitLevel.Length; i++)
+            UnitLevelStringData += unitLevel[i].ToString() + ",";
+    
+        return UnitLevelStringData;
     }
 
     private static string ConvertUnitToStringData(GateUnit[] loadUnit)
@@ -50,18 +66,16 @@ public static class SaveManager
             loadUnit[i].Cannons.ToString("000") +
             HeroToDataVal[loadUnit[i].GateHero] + ", \n";
         }
-        Debug.Log("Converted UnitData:" + UnitStringData);
         return UnitStringData;
     }
     private static GateUnit[] ConvertStringDataToUnit(string stringData)
     {
-        string stringDataRemovedSpace = stringData.Replace(" ", string.Empty);
-        string stringDataRaw = RemoveLineEndings(stringDataRemovedSpace);
+        string stringDataRemovedSpaces = stringData.Replace(" ", string.Empty);
+        string stringDataRaw = RemoveLineEndings(stringDataRemovedSpaces);
         string[] stringDataVal = stringDataRaw.Split(",");
-        Debug.Log("Converted StringData:" + stringDataRaw);
         GateUnit[] newGateUnit = new GateUnit[4];
 
-        for(int i = 0; i < newGateUnit.Length; i++)
+        for (int i = 0; i < newGateUnit.Length; i++)
         {
             int gateID = int.Parse(stringDataVal[i].Substring(0, 1));
             GateUnit savedGateUnit = new GateUnit
@@ -74,6 +88,25 @@ public static class SaveManager
         }
         return newGateUnit;
     }
+    private static int[] ConvertStringDataToUnitLevel(string stringData)
+    {
+        string stringDataRemoveSpaces = stringData.Replace(" ", string.Empty);
+        string[] stringDataVal = stringDataRemoveSpaces.Split(",");
+        int[] newUnitLevel = new int[7];
+
+        for (int i = 0; i < newUnitLevel.Length; i++)
+            newUnitLevel[i] = int.Parse(stringDataVal[i]);
+        return newUnitLevel;
+    }
+
+    private static string ConvertArrToString(int[] colorArray)
+    {
+        string levelColor = string.Empty;
+        for (int i = 0; i < colorArray.Length; i++)
+            levelColor += colorArray[i];
+        return levelColor;
+    }
+    
 
     private static Dictionary<Hero.GateHero, string> HeroToDataVal = new Dictionary<Hero.GateHero, string>()
     {
@@ -105,6 +138,9 @@ public static class SaveManager
                     .Replace(lineSeparator, string.Empty)
                     .Replace(paragraphSeparator, string.Empty);
     }
+
+
+    #endregion
 
 
 }

@@ -119,9 +119,9 @@ public class Gate : MonoBehaviour
     {
         for (int i = 0; i < GateUnit.Cannons; i++)
             Instantiate(Resources.Load<GameObject>(CanonballProjectilePath), transform.position, Quaternion.identity)
-                .GetComponent<Bullet>().Setup(_targetMob.transform, Unit.Canon.BaseDamage
+                .GetComponent<Bullet>().Setup(_targetMob.transform, Unit.Cannon.BaseDamage
                 );
-        yield return new WaitForSeconds(Unit.Canon.BaseAttackSpeed);
+        yield return new WaitForSeconds(Unit.Cannon.BaseAttackSpeed);
     }
 
     public void OnTriggerEnter2D(Collider2D collision)
