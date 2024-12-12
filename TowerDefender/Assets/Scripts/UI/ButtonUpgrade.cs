@@ -18,9 +18,6 @@ public class ButtonUpgrade : MonoBehaviour
         _textCost.text = "+" + Player.Instance.GetUpgradeCost(_unitLevelType).ToString() + " Gold";
         _textLevel.text = Player.Instance.GetUnitLevel(_unitLevelType).ToString();
         _buttonUpgrade.gameObject.GetComponent<Image>().color = LevelColorManager
-            .Instance.GetLevelColor(Player.Instance.UnitLevel[(int)_unitLevelType]);
-        Debug.Log(LevelColorManager
-            .Instance.GetLevelColor(Player.Instance.UnitLevel[(int)_unitLevelType]));
-        
+            .Instance.GetLevelColor(Player.Instance.UnitLevel[(int)_unitLevelType]);     
     }
 }

@@ -9,6 +9,7 @@ public class Mob : MonoBehaviour
     public int Damage = 20;
     public float Speed = .2f;
     public float AttackSpeed = 3f;
+    public Vector3 HealthBarSizeOffset = new Vector3(.1f, .1f, .1f);
     public float HealthBarOffset = 1f;
 
     private HealthBar _healthBar;
@@ -18,23 +19,25 @@ public class Mob : MonoBehaviour
 
     private bool _stopMoving = false;
     private Vector3 _destination;
-    private AIPath ai;
+    private AIPath _aiPath;
+    private Animator _animator;
 
     private void Awake()
     {
-        ai = GetComponent<AIPath>();
+        _aiPath = GetComponent<AIPath>();
+        _animator = GetComponentInChildren<Animator>();
     }
 
     private void Start()
     {
         _rigidbody = GetComponent<Rigidbody2D>();
- 
         HealthSystem healthSystem = new HealthSystem(100);
         HealthSystem = healthSystem;
         Health = healthSystem.GetHealth();
         Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(_healthBarPrefabPath).transform,
             transform.position + new Vector3(0,HealthBarOffset,0) , Quaternion.identity);
         _healthBar = healthBarTransform.GetComponent<HealthBar>();
+        healthBarTransform.localScale = HealthBarSizeOffset;
         _healthBar.Setup(healthSystem);
         
         SetDestination(Castle.Instance.transform.position);
@@ -42,27 +45,35 @@ public class Mob : MonoBehaviour
 
     private void LateUpdate()
     {
+        if(_healthBar.transform.position != new Vector3(transform.position.x, HealthBarOffset, transform.position.z))
         _healthBar.transform.position = new Vector3(
             transform.position.x,
             HealthBarOffset,
             transform.position.z
             );
     }
+    public void PlayAnimator(AIAnimatorState state)
+    {
+        _animator.Play(state.ToString());
+    }
 
     public void DisableMovement(bool enable)
     {
         _stopMoving = enable;
-        ai.canMove = enable;
+        PlayAnimator(_stopMoving ? AIAnimatorState.Idle : AIAnimatorState.Walk);
+        _aiPath.canMove = !_stopMoving;
     }
 
     public void SetDestination(Vector3 destination)
     {
-        ai.destination = destination;
+        _aiPath.destination = destination;
+        PlayAnimator(AIAnimatorState.Walk);
     }
 
     public void TakeDamage(int damage)
     {
         HealthSystem.Damage(damage);
+        PlayAnimator(AIAnimatorState.Hit);
         Health = HealthSystem.GetHealth();
         if (Health < 1) Die();
     }
@@ -70,18 +81,20 @@ public class Mob : MonoBehaviour
 
     private void Die()
     {
+       PlayAnimator(AIAnimatorState.Die);
        Destroy(_healthBar.gameObject);
        Destroy(gameObject);
     }
 
-
-    private void OnTriggerEnter(Collider collision)
+    public enum AIAnimatorState
     {
-        if(collision.TryGetComponent(out Gate gate))
-        {
-            DisableMovement(false);
-        }
+        Idle,
+        Walk,
+        AttackA,
+        AttackB,
+        Hit,
+        Die,
+        Run
     }
-
 
 }

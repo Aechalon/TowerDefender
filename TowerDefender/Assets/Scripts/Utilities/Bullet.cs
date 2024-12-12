@@ -1,16 +1,15 @@
 using UnityEngine;
-using static UnityEngine.GraphicsBuffer;
 
 public class Bullet : MonoBehaviour
 {
     [SerializeField] private float _bulletSpeed = 10f;
     public int Damage {  get; private set; }    
     public Transform Target {  get; private set; }
-    private Rigidbody2D _rb;
+    private Rigidbody _rb;
 
     private void Awake()
     {
-        _rb = GetComponent<Rigidbody2D>();  
+        _rb = GetComponent<Rigidbody>();  
     }
 
     private void Update()
@@ -21,7 +20,7 @@ public class Bullet : MonoBehaviour
             return;
         }
         transform.right = Target.position - transform.position;
-        transform.position = Vector2.MoveTowards(transform.position, Target.position, _bulletSpeed * Time.deltaTime);
+        transform.position = Vector3.MoveTowards(transform.position, Target.position, _bulletSpeed * Time.deltaTime);
     }
     
     public void Setup(Transform target, int damage)

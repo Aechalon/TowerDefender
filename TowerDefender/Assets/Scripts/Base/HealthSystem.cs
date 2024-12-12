@@ -10,6 +10,11 @@ public class HealthSystem
         _health = healthMax;
     }
 
+    public void SetHealth(int health)
+    {
+        _health = health;
+        if (OnHealthChanged != null) OnHealthChanged(this, EventArgs.Empty);
+    }
     public int GetHealth() => _health;
 
     public float GetHealthPercent() => (float)_health / _healthMax;

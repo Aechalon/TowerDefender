@@ -1,20 +1,26 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class Player : MonoBehaviour
 {
     static public Player Instance { get; private set; }
 
     public int PlayerID;
-    public GateUnit[] OwnedGateUnit = new GateUnit[4];
-    public int[] UnitLevel;
     public int OwnedGold = 0;
     public int CurrentWave = 0;
+    public GateUnit[] OwnedGateUnit = new GateUnit[4];
+    public Gate[] Gate = new Gate[4];
+    public int[] UnitLevel;
+
+    public UIPanelText WavePanel;
+
     public int GetUnitLevel(UnitLevelType type) => UnitLevel[(int)type];
   
     public void ModifyUnitLevel(UnitLevelType type, int level) => UnitLevel[(int)type] = level;   
     public void AddCoin(int coin) => OwnedGold += coin;
-    public bool PurchaseUnit(int gateID, int unitType)
+
+    public bool PurchaseUnit(int gateID, int unitType, int amount)
     {
         int cost = GetUnitCost(unitType);
         if (OwnedGold < cost) return false;
@@ -22,10 +28,10 @@ public class Player : MonoBehaviour
         switch (unitType)
         {
             case 0:
-                OwnedGateUnit[gateID].Archers += 1;
+                OwnedGateUnit[gateID].Archers = amount;
                 break;
             case 1:
-                OwnedGateUnit[gateID].Cannons += 1;
+                OwnedGateUnit[gateID].Cannons = amount;
                 break;
 
         }
@@ -38,6 +44,12 @@ public class Player : MonoBehaviour
         int selectedUnitLevel = GetUnitLevel(type);
         int level = selectedUnitLevel == 0 ? 1 : selectedUnitLevel;
         return (level * level + 1) / 2 * costMultiplier;
+    }
+    public int GetGateUpgradeCost(int gateID)
+    { 
+        int costMultiplier = (OwnedGateUnit[gateID].GateMaxHealth -
+                        (Gate[gateID].MaxHealth - 100)) / 100;
+        return (Gate[gateID].IsLargeGate ? LargeGate.BaseUpgradeCost : SmallGate.BaseUpgradeCost) * costMultiplier;
     }
 
     public int GetUnitCost(int unitType)
@@ -59,47 +71,55 @@ public class Player : MonoBehaviour
         return true;
     }
 
-
-    public void AssignToGate(int gateID, int totalArchers, int totalCannons, Hero.GateHero hero)
-    {
-        GateUnit stationedUnits = new GateUnit
-        {
-            Archers = totalArchers,
-            Cannons = totalCannons,
-            GateHero = hero
-        };
-        OwnedGateUnit[gateID] = stationedUnits;
-    }
-
     public bool LoadData()
     {
         Player playerData = SaveManager.LoadData();
-        if(playerData != null)
-        {
-            OwnedGold = playerData.OwnedGold;
-            CurrentWave = playerData.CurrentWave;
-            OwnedGateUnit = playerData.OwnedGateUnit;
-            UnitLevel = playerData.UnitLevel; 
-            return true;
-        }
-        return false;
+        if (PlayerID == -1) return false;
+        OwnedGold = playerData.OwnedGold;
+        CurrentWave = playerData.CurrentWave;
+        OwnedGateUnit = playerData.OwnedGateUnit;
+        UnitLevel = playerData.UnitLevel;
+        return true;
     }
     public void SaveData()
     {
+        Debug.Log("Data Saved");
         SaveManager.SaveData(this);
     }
+    public void StartWave()
+    {
+        CurrentWave = 1;
+        WavePanel.GetPlayerStats();
+    }
+    private void Update()
+    {
+        if(Keyboard.current.spaceKey.wasPressedThisFrame)
+        {
+            SaveData();
+        }
 
+        if (Keyboard.current.f1Key.wasPressedThisFrame)
+        {
+            Debug.Log("Data Deleted");
+            PlayerPrefs.DeleteAll();
+        }
+ 
+    }
     private void Awake()
     {
         Player.Instance = this;
-        UnitLevel = new int[7] { 1,1, 1, 1, 1, 1, 1 };
-        if (!LoadData()) SaveData();
+        Gate = new Gate[4];
+        if(!LoadData()) SaveData();
     }
+
 
 }
 [Serializable]
 public class GateUnit
 {
+    public int GateID = 0;
+    public int GateHealth = LargeGate.BaseHealth;
+    public int GateMaxHealth = LargeGate.BaseHealth;
     public int Archers = 0;
     public int Cannons = 0;
     public float GateReloadSpeed = .3f;

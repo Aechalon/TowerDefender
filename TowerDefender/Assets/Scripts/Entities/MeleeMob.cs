@@ -4,37 +4,36 @@ using UnityEngine;
 public class MeleeMob : Mob
 {
     public Gate TargetGate { get; private set; }
-    public Mob ThisMob { get; private set; }
-
-    private void Awake()
-    {
-        ThisMob = GetComponent<Mob>();
-    }   
 
     private IEnumerator AttackTarget()
     {
         while (TargetGate.Health > 0)
         {
-            ThisMob.DisableMovement(true);
+            DisableMovement(true);
+            int attackType = Random.Range(0, 4);
+            PlayAnimator(attackType < 2 ? AIAnimatorState.AttackA : AIAnimatorState.AttackB);
             TargetGate.TakeDamage(Damage);
             yield return new WaitForSeconds(AttackSpeed);
 
         }
         if(TargetGate.Health <= 0)
         {
-            ThisMob.DisableMovement(false);
+            DisableMovement(false);
             yield return null;
         }
 
     }
 
-    private void OnTriggerEnter2D(Collider2D collider)
+    private void OnTriggerEnter(Collider other)
     {
-        if (collider.TryGetComponent(out Gate gate))
+        if (other.TryGetComponent(out Gate gate))
         {
+            Debug.Log("Gate Detected");
             TargetGate = gate;
             StartCoroutine(AttackTarget());
 
         }
     }
+
+
 }

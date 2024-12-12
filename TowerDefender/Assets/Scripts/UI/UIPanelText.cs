@@ -17,7 +17,7 @@ public class UIPanelText : MonoBehaviour
         GetPlayerStats();
         
     }
-    private void GetPlayerStats()
+    public void GetPlayerStats()
     {
         switch (_gamePanelType)
         {

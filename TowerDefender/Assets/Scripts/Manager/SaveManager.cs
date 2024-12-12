@@ -14,34 +14,30 @@ public static class SaveManager
     private const string BomberHeroDataName = "BOMB"; 
     private const string HealerHeroDataName = "HEAL"; 
     private const string NoHeroDataName = "EMPT";
-    static string OwnedUnit;
-    static string UnitLevel;
 
     public static void SaveData(Player player)
     {
-        UnitLevel = ConvertUnitLevelToStringData(player.UnitLevel);
-        PlayerPrefs.SetInt(PlayerIDKey, player.PlayerID);
-        OwnedUnit = ConvertUnitToStringData(player.OwnedGateUnit);
+        PlayerPrefs.SetString(PlayerIDKey, (Player.Instance.PlayerID +=
+           Player.Instance.PlayerID == -1 ? 1 : 0 ).ToString());
         PlayerPrefs.SetInt(OwnedGoldKey, player.OwnedGold);
         PlayerPrefs.SetInt(CurrentWaveKey, player.CurrentWave);
-        PlayerPrefs.SetString(UnitKey, OwnedUnit);
-        PlayerPrefs.SetString(UnitLevelKey, UnitLevel);
+        PlayerPrefs.SetString(UnitLevelKey, ConvertUnitLevelToStringData(player.UnitLevel));
+        PlayerPrefs.SetString(UnitKey, ConvertUnitToStringData(player.OwnedGateUnit));
         PlayerPrefs.Save();
     }
 
     public static Player LoadData()
     {
-        if(!PlayerPrefs.HasKey(PlayerIDKey))
-            return null;
-        Player playerData = new Player
+        if(!PlayerPrefs.HasKey(PlayerIDKey)) return null;
+        Player.Instance.PlayerID = int.Parse(PlayerPrefs.GetString(PlayerIDKey));
+        return new Player
         {
+            PlayerID = int.Parse(PlayerPrefs.GetString(PlayerIDKey)),
             OwnedGold = PlayerPrefs.GetInt(OwnedGoldKey),
             CurrentWave = PlayerPrefs.GetInt(CurrentWaveKey),
             OwnedGateUnit = ConvertStringDataToUnit(PlayerPrefs.GetString(UnitKey)),
             UnitLevel = ConvertStringDataToUnitLevel(PlayerPrefs.GetString(UnitLevelKey)),
-
         };
-        return playerData;
      
     }
 
@@ -61,10 +57,12 @@ public static class SaveManager
         string UnitStringData = string.Empty;
         for (int i = 0; i < loadUnit.Length; i++)
         {
-            UnitStringData += i.ToString() +
+            UnitStringData += loadUnit[i].GateID.ToString() +
             loadUnit[i].Archers.ToString("000") +
             loadUnit[i].Cannons.ToString("000") +
-            HeroToDataVal[loadUnit[i].GateHero] + ", \n";
+            HeroToDataVal[loadUnit[i].GateHero] +
+            loadUnit[i].GateHealth.ToString("000") +
+            loadUnit[i].GateMaxHealth.ToString("000") + ", \n";
         }
         return UnitStringData;
     }
@@ -77,14 +75,16 @@ public static class SaveManager
 
         for (int i = 0; i < newGateUnit.Length; i++)
         {
-            int gateID = int.Parse(stringDataVal[i].Substring(0, 1));
             GateUnit savedGateUnit = new GateUnit
             {
+                GateID = int.Parse(stringDataVal[i].Substring(0, 1)),
                 Archers = int.Parse(stringDataVal[i].Substring(1, 3)),
                 Cannons = int.Parse(stringDataVal[i].Substring(4, 3)),
-                GateHero = DataValToHero[stringDataVal[i].Substring(7, 4)]
+                GateHero = DataValToHero[stringDataVal[i].Substring(7, 4)],
+                GateHealth = int.Parse(stringDataVal[i].Substring(11, 3)),
+                GateMaxHealth = int.Parse(stringDataVal[i].Substring(14, 3)),
             };
-            newGateUnit[gateID] = savedGateUnit;
+            newGateUnit[i] = savedGateUnit;
         }
         return newGateUnit;
     }
