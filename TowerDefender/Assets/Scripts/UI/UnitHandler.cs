@@ -40,14 +40,7 @@ public class UnitHandler : MonoBehaviour
         _currentSelectedGate = gate;
         _newGateUnits = new GateUnit
         {
-            GateID = gate.GateID,
-            GateHealth = 0,
-            GateMaxHealth = 0,
-            Archers = 0,
-            Cannons = 0,
-            GateReloadSpeed = 1,
-            GateHero =GateHero.Empty
-
+            GateID = _currentSelectedGate.GateID
         };
         _totalCost = 0;
         StartCoroutine(SetupCanvas());
@@ -84,9 +77,8 @@ public class UnitHandler : MonoBehaviour
         int currentUpgradeCost = Player.Instance.GetGateUpgradeCost(_currentSelectedGate.GateID);
         Debug.Log(currentUpgradeCost + "|" + Player.Instance.OwnedGold);
         _totalCost += currentUpgradeCost;
-        _newGateUnits.GateMaxHealth += 100;
-        SetUnitHandlerText(UnitHandlerElement.Content.MaxHP,
-        (Player.Instance.OwnedGateUnit[_currentSelectedGate.GateID].GateMaxHealth + _newGateUnits.GateMaxHealth).ToString());
+        _newGateUnits.GateMaxHealth +=  100;
+        SetUnitHandlerText(UnitHandlerElement.Content.MaxHP, _newGateUnits.GateMaxHealth.ToString());
         UpdateCanvas();
     }
 

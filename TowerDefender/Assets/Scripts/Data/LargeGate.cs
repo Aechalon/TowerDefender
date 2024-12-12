@@ -1,8 +1,12 @@
 public class LargeGate
 {
+    public static float ProjectileOffsetX = 0;
+    public static float ProjectileOffsetY = 1.2f;
+    public static float ProjectileOffsetZ = -.1f;
     public static int BaseHealth = 300;
-    public static int GateRadius = 10;
+    public static int GateRadius = 18;
     public static int AllowedArchers = 100;
     public static int AllowedCanons = 2;
+    public static int BaseAttackSpeed = 1;
     public static int BaseUpgradeCost = 100;
 }

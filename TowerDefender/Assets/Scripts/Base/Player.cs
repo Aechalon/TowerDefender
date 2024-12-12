@@ -122,7 +122,7 @@ public class GateUnit
     public int GateMaxHealth = LargeGate.BaseHealth;
     public int Archers = 0;
     public int Cannons = 0;
-    public float GateReloadSpeed = .3f;
+    public float GateReloadSpeed = 1;
     public Hero.GateHero GateHero = Hero.GateHero.Empty;
 }
 public enum UnitLevelType

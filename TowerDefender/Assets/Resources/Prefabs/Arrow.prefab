@@ -131,6 +131,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5869649ce285d224ca7921f3c73acc57, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _arcOffset: 5
-  _curve: 1
-  _dmgFX: {fileID: 0}
+  IsArrow: 1
+  ProjectileSpeed: 4

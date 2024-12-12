@@ -24,16 +24,15 @@ public class MeleeMob : Mob
 
     }
 
-    private void OnTriggerEnter(Collider other)
+    private void OnCollisionEnter(Collision collision)
     {
-        if (other.TryGetComponent(out Gate gate))
+        if(collision.gameObject.TryGetComponent(out Gate gate))
         {
-            Debug.Log("Gate Detected");
             TargetGate = gate;
             StartCoroutine(AttackTarget());
-
         }
     }
+
 
 
 }

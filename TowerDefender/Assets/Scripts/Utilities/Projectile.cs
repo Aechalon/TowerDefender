@@ -1,125 +1,70 @@
-using System.Collections;
-
 using UnityEngine;
-
 
 public class Projectile : MonoBehaviour
 {
-    [SerializeField] private float _arcOffset = 2.0f;
-    [SerializeField] private bool _curve = false;
-    [SerializeField] private ParticleSystem _dmgFX;
-    private bool _isFlying = false;
-    public IEnumerator Fly(Vector3 startPos, Vector3 targetPos, float speed)
+    private Transform _target;
+    private Vector3 _origin;
+    public bool IsArrow;
+
+    public void SetTarget(Transform target) => _target = target;
+
+    private void Awake()
     {
-        float amount = 0;
-        float target = 1;
-
-        while (amount != target)
-        {
-            //ler amount
-            amount = Mathf.MoveTowards(amount, target, speed * Time.deltaTime);
-
-            if (_curve)
-            {
-                //Find Relative Center of arc
-                Vector3 center = (startPos + targetPos) * 0.5f;
-                center -= new Vector3(0, _arcOffset, 0);
-
-                // Interpolate over the arc relative to center
-                Vector3 startRelCenter = startPos - center;
-                Vector3 targetRelCenter = targetPos - center;
-
-                //Slerp target
-                transform.position = Vector3.Slerp(startRelCenter, targetRelCenter, amount);
-                transform.position += center;
-
-                Debug.DrawRay(transform.position, transform.up, Color.red);
-            }
-
-            else
-            {
-                if (transform == null) yield return null;
-                transform.position = Vector3.Lerp(startPos, targetPos, amount);
-                transform.LookAt(targetPos);
-                Debug.DrawLine(startPos, targetPos, Color.green);
-            }
-
-            yield return null;
-        }
-
-//        Instantiate(_dmgFX, targetPos, Quaternion.identity);
-        Destroy(gameObject);
+        if (IsArrow) return;
+        if(_target == null) return;
+        Destroy(this, 2);
     }
 
-    public IEnumerator Fly2(Vector3 startPos, Vector3 targetPos, float speed)
+
+    private void Update()
     {
-        if(_isFlying) 
-        {
-            yield break;
-        }
-        _isFlying = true;
-        float amount = 0;
-        float target = 1;
-        float timeout = 5.0f; // Max lifetime for the arrow
-        float elapsedTime = 0f;
+        if (_target == null)
+            Destroy(gameObject);
+        if (!IsArrow || _target == null) return;
+        transform.forward = _target.position - transform.position;
+        transform.position = Vector3.MoveTowards(transform.position, _target.position, ProjectileData.ProjectileSpeed * Time.deltaTime);
+    }
+    public void Launch(Transform origin)
+    {
+        _origin = origin.position;
+        Rigidbody clone = GetComponent<Rigidbody>();
+        Physics.gravity = Vector3.up * ProjectileData.Gravity;
+        clone.linearVelocity = CalculateLaunchData(_target).initialVelocity;
+    }
+    LaunchData CalculateLaunchData(Transform target)
+    {
+        float displacementY = target.position.y - _origin.y;
+        Vector3 displacementXZ = new Vector3(target.position.x - _origin.x, 0, target.position.z - _origin.z);
 
-        while (amount != target && elapsedTime < timeout)
-        {
-            //ler amount
-            amount = Mathf.MoveTowards(amount, target, speed * Time.deltaTime);
-            elapsedTime += Time.deltaTime;
-            Debug.Log($"Arrow {gameObject.name} launched from {startPos} to {targetPos}");
-            if (_curve)
-            {
-                //Find Relative Center of arc
-                Vector3 center = (startPos + targetPos) * 0.5f;
-                center -= new Vector3(0, _arcOffset, 0);
+        float value = (displacementY - ProjectileData.CurveHeight) / ProjectileData.Gravity;
+        float clampedCurve = Mathf.Clamp(value, 0, value);
 
-                // Interpolate over the arc relative to center
-                Vector3 startRelCenter = startPos - center;
-                Vector3 targetRelCenter = targetPos - center;
+        float time = Mathf.Sqrt(-2 * ProjectileData.CurveHeight / ProjectileData.Gravity) + Mathf.Sqrt(2 * clampedCurve);
+        Vector3 velocityY = Vector3.up * Mathf.Sqrt(-1 * ProjectileData.Gravity * ProjectileData.CurveHeight);
+        Vector3 velocityXZ = displacementXZ / time;
 
-                //Slerp target
-                transform.position = Vector3.Slerp(startRelCenter, targetRelCenter, amount);
-                transform.position += center;
-
-                Debug.DrawRay(transform.position, transform.up, Color.red);
-            }
-
-            else
-            {
-                transform.position = Vector3.Lerp(startPos, targetPos, amount);
-                transform.LookAt(targetPos);
-                Debug.DrawLine(startPos, targetPos, Color.green);
-            }
-
-            yield return null;
-        }
-        if (elapsedTime >= timeout)
-        {
-            Debug.LogWarning($"Arrow {gameObject.name} timed out!");
-        }
-
-    //    Instantiate(_dmgFX, targetPos, Quaternion.identity);
-        ResetProjectile();
-        Debug.Log($"Arrow {gameObject.name} hit target. Releasing to pool.");
-        _isFlying = false;
+        return new LaunchData(velocityXZ + velocityY * -Mathf.Sign(ProjectileData.Gravity), time);
     }
 
-    private void ResetProjectile()
+    struct LaunchData
     {
-        Debug.Log($"Resetting arrow: {gameObject.name}");
-        StopAllCoroutines();
-        transform.position = Vector3.zero;
-        transform.rotation = Quaternion.identity;
+        public readonly Vector3 initialVelocity;
+        public readonly float timeToTarget;
+        public LaunchData(Vector3 initialVelocity, float timeToTarget)
+        {
+            this.initialVelocity = initialVelocity;
+            this.timeToTarget = timeToTarget;
+        }
     }
+
     private void OnTriggerEnter(Collider other)
     {
-        if (other.TryGetComponent(out Mob mob))
+        if(other.TryGetComponent(out Mob mob))
         {
             mob.TakeDamage(20);
             Destroy(gameObject);
         }
     }
+
 
 }

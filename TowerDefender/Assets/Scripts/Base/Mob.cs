@@ -3,14 +3,14 @@ using UnityEngine;
 
 public class Mob : MonoBehaviour
 {
+    static Vector3 HealthBarSizeOffset = new Vector3(.1f, .1f, .1f);
+    static float HealthBarOffset = 1f;
     [Header("Status")]
     private Rigidbody2D _rigidbody;
     public int Health { get; private set; }
     public int Damage = 20;
     public float Speed = .2f;
     public float AttackSpeed = 3f;
-    public Vector3 HealthBarSizeOffset = new Vector3(.1f, .1f, .1f);
-    public float HealthBarOffset = 1f;
 
     private HealthBar _healthBar;
     private string _healthBarPrefabPath = "Prefabs/HealthBar";

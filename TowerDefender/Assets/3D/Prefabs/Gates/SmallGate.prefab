@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 3169438855089291901}
   - component: {fileID: 8735989537643279316}
   m_Layer: 9
-  m_Name: Gate B
+  m_Name: DoorB
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2877510237884540508}
-  m_Mesh: {fileID: 2229728854942334821, guid: 6371b8dee6afabb4ca03fa78fc6cc312, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 7cb88cab6c989c54a80e07fe5c29feee, type: 2}
 --- !u!23 &8735989537643279316
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -98,6 +98,7 @@ GameObject:
   - component: {fileID: 710064318091764904}
   - component: {fileID: 8363061098907708671}
   - component: {fileID: 3770752862841610577}
+  - component: {fileID: 8831571490913876161}
   m_Layer: 9
   m_Name: SmallGate
   m_TagString: Untagged
@@ -136,13 +137,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 340e3b10951282346ad879238e32c6e5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _largeGate: 0
-  HealthBarSizeOffset: {x: 0.1, y: 0.1, z: 0.1}
-  HealthBarOffset: 1
-  AllowedArchers: 0
+  GateID: 2
+  IsLargeGate: 0
+  AllowedArchers: 20
   AllowedCannons: 0
-  ArrowProjectilePath: Prefabs/Arrow
-  CanonballProjectilePath: Prefabs/CanonBall
 --- !u!135 &8363061098907708671
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -158,11 +156,11 @@ SphereCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 10
+  m_Radius: 12
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!54 &3770752862841610577
 Rigidbody:
@@ -187,10 +185,31 @@ Rigidbody:
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
   m_UseGravity: 1
-  m_IsKinematic: 1
+  m_IsKinematic: 0
   m_Interpolate: 0
-  m_Constraints: 0
+  m_Constraints: 126
   m_CollisionDetection: 0
+--- !u!65 &8831571490913876161
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5257743831832104585}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 10, y: 10, z: 5}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5415660805723930941
 GameObject:
   m_ObjectHideFlags: 0
@@ -203,7 +222,7 @@ GameObject:
   - component: {fileID: 3165005636111749170}
   - component: {fileID: 716711066604175002}
   m_Layer: 9
-  m_Name: Small Gate
+  m_Name: Gate
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -289,7 +308,7 @@ GameObject:
   - component: {fileID: 1546388589666128992}
   - component: {fileID: 3680450319317246897}
   m_Layer: 9
-  m_Name: Castle B
+  m_Name: Hall
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -317,7 +336,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7850658210208924125}
-  m_Mesh: {fileID: -4095668205757491985, guid: 6371b8dee6afabb4ca03fa78fc6cc312, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 059cca02292394246aaa3efa32d8cb41, type: 2}
 --- !u!23 &3680450319317246897
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -375,7 +394,7 @@ GameObject:
   - component: {fileID: 2027388828511180228}
   - component: {fileID: 6212471550061217653}
   m_Layer: 9
-  m_Name: Gate A
+  m_Name: DoorA
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -403,7 +422,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8227793633261179846}
-  m_Mesh: {fileID: -5473967849059034828, guid: 6371b8dee6afabb4ca03fa78fc6cc312, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 03c658708dc87504480ba9397bf7a682, type: 2}
 --- !u!23 &6212471550061217653
 MeshRenderer:
   m_ObjectHideFlags: 0
