@@ -45,6 +45,7 @@ public class Mob : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (_healthBar == null) return;
         if(_healthBar.transform.position != new Vector3(transform.position.x, HealthBarOffset, transform.position.z))
         _healthBar.transform.position = new Vector3(
             transform.position.x,
@@ -81,9 +82,13 @@ public class Mob : MonoBehaviour
 
     private void Die()
     {
+       DisableMovement(true);
        PlayAnimator(AIAnimatorState.Die);
+
+        if(_healthBar != null) 
        Destroy(_healthBar.gameObject);
-       Destroy(gameObject);
+       Destroy(gameObject, 2f);
+       Destroy(this);
     }
 
     public enum AIAnimatorState

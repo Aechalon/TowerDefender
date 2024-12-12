@@ -16,6 +16,10 @@ public class HealthBar : MonoBehaviour
     }
 
 
-    private void HealthSystem_OnHealthChanged(object sender, System.EventArgs e) => 
-        _healthBarTransform.localScale = new Vector3(_healthSystem.GetHealthPercent(),1,1);
+    private void HealthSystem_OnHealthChanged(object sender, System.EventArgs e)
+    {
+        if (_healthBarTransform == null) return;
+        _healthBarTransform.localScale = new Vector3(_healthSystem.GetHealthPercent(), 1, 1);
+    }
+    
 }
