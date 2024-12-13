@@ -12,7 +12,12 @@ public class HealthSystem
 
     public void SetHealth(int health)
     {
-        _health = health;
+        _health = (_health < 0) ? 0 : health;
+        if (OnHealthChanged != null) OnHealthChanged(this, EventArgs.Empty);
+    }
+    public void SetMaxHealth(int maxHealth)
+    {
+       _healthMax = maxHealth;
         if (OnHealthChanged != null) OnHealthChanged(this, EventArgs.Empty);
     }
     public int GetHealth() => _health;

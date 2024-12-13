@@ -29,7 +29,6 @@ public class Palace : MonoBehaviour
         if(collision.TryGetComponent(out Mob mob))
         {
             _totalMobs += 1;
-            mob.TakeDamage(999);
             MobInside();
    
         }

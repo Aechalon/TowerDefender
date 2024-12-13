@@ -4,7 +4,7 @@ public class LevelManager : MonoBehaviour
 {
     [SerializeField] private Level[] Level;
 
-    private string _levelPath = "Data/Levels/";
+    private string _levelPath = "Data/Level";
     private string _ordinatePath = "Data/Coordinates/Ordinate";
 
     public static LevelManager Instance;

@@ -15,12 +15,12 @@ public class Projectile : MonoBehaviour
         Destroy(this, 2);
     }
 
-
     private void Update()
     {
         if (_target == null)
             Destroy(gameObject);
         if (!IsArrow || _target == null) return;
+      //  if (transform.position == Vector3.zero) return;
         transform.forward = _target.position - transform.position;
         transform.position = Vector3.MoveTowards(transform.position, _target.position, ProjectileData.ProjectileSpeed * Time.deltaTime);
     }
@@ -46,6 +46,7 @@ public class Projectile : MonoBehaviour
         return new LaunchData(velocityXZ + velocityY * -Mathf.Sign(ProjectileData.Gravity), time);
     }
 
+    public bool IsProjectileArrow() => IsArrow;
     struct LaunchData
     {
         public readonly Vector3 initialVelocity;
@@ -61,7 +62,7 @@ public class Projectile : MonoBehaviour
     {
         if(other.TryGetComponent(out Mob mob))
         {
-            mob.TakeDamage(20);
+            mob.TakeDamage(this, 20);
             Destroy(gameObject);
         }
     }

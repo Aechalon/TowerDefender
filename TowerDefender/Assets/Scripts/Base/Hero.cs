@@ -16,7 +16,7 @@ public class Hero{
         public static float BaseAttackRange = 10;
         public static float AttackSpeedBuff = 0f;
         public static float DefenceBuff = 0f;
-        public static float DamageBuff = .10f;
+        public static float DamageBuff = 100f;
     }
     public class HealerHero 
     {
@@ -34,7 +34,7 @@ public class Hero{
         public static int BaseUpgradeCost = 100;
         public static float BaseAttackSpeed = .3f;
         public static float BaseAttackRange = 10;
-        public static float AttackSpeedBuff = .20f;
+        public static float AttackSpeedBuff = 50f;
         public static float DefenceBuff = 0f;
         public static float DamageBuff = 0f;
 

@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections;
 public class LevelSpawner : MonoBehaviour
 {
+    public static LevelSpawner Instance;
     [SerializeField] private int _currentLevel;
     [SerializeField] private float _countdown;
     [SerializeField] private GameObject _spawnPoint;
@@ -15,6 +16,7 @@ public class LevelSpawner : MonoBehaviour
     private bool _readyToCountDown;
     private void Start()
     {     
+        Instance = this; 
         CurrentLevel = LevelManager.Instance.GetLevel(_currentLevel);
     }
     public void PlayerReady()

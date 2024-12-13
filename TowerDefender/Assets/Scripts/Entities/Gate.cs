@@ -14,7 +14,8 @@ public class Gate : MonoBehaviour
     [Header("Variables")]
     public int GateID;
     public bool IsLargeGate;
-    public Mob _targetMob { get; private set; }
+    public Mob _archerTargetMob { get; private set; }
+    public Mob _cannonTargetMob { get; private set; }
     public HealthSystem HealthSystem { get; private set; }
   
     public int Health {  get; private set; }
@@ -32,7 +33,7 @@ public class Gate : MonoBehaviour
 
     public void SpawnHealthBar()
     {
-        HealthSystem healthSystem = new HealthSystem(100);
+        HealthSystem healthSystem = new HealthSystem(Player.Instance.OwnedGateUnit[GateID].GateMaxHealth);
         HealthSystem = healthSystem;
         Health = healthSystem.GetHealth();
         Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(HealthBarPrefabPath).transform,
@@ -56,14 +57,19 @@ public class Gate : MonoBehaviour
         HealthSystem.Damage(damage);
         Health = HealthSystem.GetHealth();
         Player.Instance.OwnedGateUnit[GateID].GateHealth = Health;
-        if (Health > (LargeGate.BaseHealth * .2f)) return;
-        SwitchMeshLargeGate(1);
-        SwitchMeshSmallGate(1);
-        
- 
-        if (Health < 1) Die();
+        SwapMesh();
     }
-
+    public void SetMaxHealth(int maxHealth)
+    {
+        MaxHealth = maxHealth;
+        HealthSystem.SetMaxHealth(maxHealth);
+    }
+    public void SetHealth(int health)
+    {
+        Health = health;
+        HealthSystem.SetHealth(health);
+        SwapMesh();
+    }
 
     public void SetTarget(Transform targetTransform) => _currentTargetTransform = targetTransform;
 
@@ -75,9 +81,25 @@ public class Gate : MonoBehaviour
         transform.GetComponent<Collider>().enabled = false;
     }
 
-    private void Awake()
+    private void SwapMesh()
+    {
+        if (Health > (LargeGate.BaseHealth * .2f)) return;
+        SwitchMeshLargeGate(1);
+        SwitchMeshSmallGate(1);
+        if (Health < 1) Die();
+    }
+
+    private void SavedGateData()
+    {
+        int gatehealth = Player.Instance.OwnedGateUnit[GateID].GateHealth;
+        Health = gatehealth;
+        HealthSystem.SetHealth(gatehealth);
+        SwapMesh();
+    }
+    private void Start()
     {
         GateSetUp();
+        SavedGateData();
     }
   
     public GateUnit OnMouseClick()
@@ -87,54 +109,50 @@ public class Gate : MonoBehaviour
 
     }
 
-    private IEnumerator AttackTarget()
-    {
-        while (_targetMob.Health > 0 && HealthSystem.GetHealth() > 1 && _targetMob != null)
-        {
-            StartCoroutine(ArcherShoot());
-            StartCoroutine(CannonShoot());
-
-            yield return new WaitForSeconds(Player.Instance.OwnedGateUnit[GateID].GateReloadSpeed);
-        }
-
-    }
-
-    private IEnumerator ArcherShoot()
+    private IEnumerator ArcherShoot(Mob _target)
     {
         Vector3 projectileOffset = IsLargeGate ?
-                new Vector3(LargeGate.ProjectileOffsetX, LargeGate.ProjectileOffsetY, LargeGate.ProjectileOffsetZ) :
-                new Vector3(SmallGate.ProjectileOffsetX, SmallGate.ProjectileOffsetY + LargeGate.ProjectileOffsetZ);
-        for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Archers; i++)
+        new Vector3(LargeGate.ProjectileOffsetX, LargeGate.ProjectileOffsetY, LargeGate.ProjectileOffsetZ) :
+        new Vector3(SmallGate.ProjectileOffsetX, SmallGate.ProjectileOffsetY + LargeGate.ProjectileOffsetZ);
+
+        #region ArcherBuff
+        float attackSpeedBuff = (Player.Instance.OwnedGateUnit[GateID].GateHero ==
+            Hero.GateHero.ArcherHero ? (Hero.ArcherHero.AttackSpeedBuff / Unit.Multiplier) : 0);
+
+        #endregion
+
+        while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
         {
-            if (CheckMobState(_targetMob))
-                yield break;
-
-            Instantiate(Resources.Load<GameObject>(ArrowProjectilePath), transform.position + projectileOffset, Quaternion.identity)
-            .GetComponent<Projectile>().SetTarget(PickTargetFromPool());
-
-            yield return new WaitForSeconds(Unit.Archer.BaseAttackSpeed);
+            for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Archers; i++)
+            {
+                if (_target == null) yield break;
+                Instantiate(Resources.Load<GameObject>(ArrowProjectilePath), transform.position + projectileOffset, Quaternion.identity)
+                .GetComponent<Projectile>().SetTarget(_target.transform);
+                yield return new WaitForSeconds(.2f);
+            }
+            yield return new WaitForSeconds(Unit.Archer.BaseAttackSpeed + attackSpeedBuff);
         }
     }
-
-    private IEnumerator CannonShoot()
+    private IEnumerator CannonShoot(Mob _target)
     {
         Vector3 projectileOffset = IsLargeGate ?
-         new Vector3(LargeGate.ProjectileOffsetX, LargeGate.ProjectileOffsetY, LargeGate.ProjectileOffsetZ) :
-         new Vector3(SmallGate.ProjectileOffsetX, SmallGate.ProjectileOffsetY + LargeGate.ProjectileOffsetZ);
-        for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Cannons; i++)
+        new Vector3(LargeGate.ProjectileOffsetX, LargeGate.ProjectileOffsetY, LargeGate.ProjectileOffsetZ) :
+        new Vector3(SmallGate.ProjectileOffsetX, SmallGate.ProjectileOffsetY + LargeGate.ProjectileOffsetZ);
+        while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
         {
-            if (CheckMobState(_targetMob))
-                yield break;
-           
-            Projectile projectile = Instantiate(Resources.Load<GameObject>(CannonballProjectilePath),
-                transform.position + projectileOffset, Quaternion.identity).GetComponent<Projectile>();
-            projectile.SetTarget(PickTargetFromPool());
-            projectile.Launch(transform);
+            for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Cannons; i++)
+            {
+                if (_target == null) yield break;
+                Projectile projectile = Instantiate(Resources.Load<GameObject>(CannonballProjectilePath),
+                    transform.position + projectileOffset, Quaternion.identity).GetComponent<Projectile>();
+                projectile.SetTarget(_target.transform);
+                projectile.Launch(transform);
+                yield return new WaitForSeconds(.2f);
+            }
             yield return new WaitForSeconds(Unit.Cannon.BaseAttackSpeed);
-        } 
-
-     
+        }
     }
+
     public void SwitchMeshLargeGate(int damageLevel)
     {
         if (!IsLargeGate) return;
@@ -147,19 +165,17 @@ public class Gate : MonoBehaviour
             transform.GetChild(i).GetComponent<MeshFilter>().mesh =
                 Resources.Load<Mesh>(GateMesh.SmallGateMeshPrefabPath + GateMesh.SmallGateDamageLevel[damageLevel] + transform.GetChild(i).name.ToString());
     }
-    private bool CheckMobState(Mob mob)
+    public void ReleaseFromPool(Mob mob)
     {
-        if (_targetMob != null) return false;
-        if (mob.Health > 0) return false;
-        if (_targetPool.IndexOf(mob) > _targetPool.Count) return true;
-        _targetPool.RemoveAt(_targetPool.IndexOf(mob));
-        return true;
+        int index = _targetPool.IndexOf(mob);
+        if(index >= 0)
+        _targetPool.RemoveAt(index);
     }
-    private Transform PickTargetFromPool()
+    private Mob PickTargetFromPool()
     {
         int i = Random.Range(0, _targetPool.Count);
         if (_targetPool[i] != null)
-        return _targetPool[i].transform;
+        return _targetPool[i];
         return PickTargetFromPool();
     }
     public void OnTriggerEnter(Collider collision)
@@ -167,8 +183,18 @@ public class Gate : MonoBehaviour
         if (collision.TryGetComponent(out Mob mob))
         {
             _targetPool.Add(mob);
-            _targetMob = mob;
-            StartCoroutine(AttackTarget());
+            mob.GetAggro(this);
+            if (_archerTargetMob == null)
+            {
+                _archerTargetMob = PickTargetFromPool();
+                StartCoroutine(ArcherShoot(_archerTargetMob));
+            }
+            if (_cannonTargetMob == null)
+            {
+                _cannonTargetMob = PickTargetFromPool();
+                StartCoroutine(CannonShoot(_cannonTargetMob));
+            }
+            
         }
     }
 

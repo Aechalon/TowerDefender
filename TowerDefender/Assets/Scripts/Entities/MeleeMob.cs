@@ -3,7 +3,12 @@ using UnityEngine;
 
 public class MeleeMob : Mob
 {
-    public Gate TargetGate { get; private set; }
+    [SerializeField] private bool _isMelee;
+
+    public override void SetupMob(bool isMelee)
+    {
+        base.SetupMob(isMelee);
+    }
 
     private IEnumerator AttackTarget()
     {
@@ -23,12 +28,18 @@ public class MeleeMob : Mob
         }
 
     }
+    public override void Die()
+    {   
+        if (TargetGate != null) 
+        TargetGate.ReleaseFromPool(this);
+        base.Die();
+    }
 
     private void OnCollisionEnter(Collision collision)
     {
         if(collision.gameObject.TryGetComponent(out Gate gate))
         {
-            TargetGate = gate;
+            GetAggro(gate);
             StartCoroutine(AttackTarget());
         }
     }

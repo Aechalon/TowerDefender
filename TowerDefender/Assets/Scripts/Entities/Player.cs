@@ -8,16 +8,41 @@ public class Player : MonoBehaviour
 
     public int PlayerID;
     public int OwnedGold = 0;
-    public int CurrentWave = 0;
+    public int CurrentWave = 0; 
+    public int[] UnitLevel = new int[7];
     public GateUnit[] OwnedGateUnit = new GateUnit[4];
-    public Gate[] Gate = new Gate[4];
-    public int[] UnitLevel;
+    [HideInInspector] public Gate[] Gate = new Gate[4];
+    [HideInInspector] public UIText WaveText;
+    [HideInInspector] public UIText GoldText;
+    [HideInInspector] public UIButton WaveButton;
+    public bool OnMenu {  get; private set; }
 
-    public UIPanelText WavePanel;
+    public void SetPlayerOnMenu(bool onMenu) => OnMenu = onMenu;
 
+    private void Update()
+    {
+        if(Keyboard.current.spaceKey.wasPressedThisFrame)
+        {
+            SaveData();
+        }
+
+        if (Keyboard.current.f1Key.wasPressedThisFrame)
+        {
+            Debug.Log("Data Deleted");
+            PlayerPrefs.DeleteAll();
+        }
+ 
+    }
+    private void Awake()
+    {
+        Player.Instance = this;
+        Gate = new Gate[4];
+        if(!LoadData()) SaveData();
+    }
+
+    #region UnitHandler
     public int GetUnitLevel(UnitLevelType type) => UnitLevel[(int)type];
-  
-    public void ModifyUnitLevel(UnitLevelType type, int level) => UnitLevel[(int)type] = level;   
+    public void ModifyUnitLevel(UnitLevelType type, int level) => UnitLevel[(int)type] = level;
     public void AddCoin(int coin) => OwnedGold += coin;
 
     public bool PurchaseUnit(int gateID, int unitType, int amount)
@@ -33,11 +58,10 @@ public class Player : MonoBehaviour
             case 1:
                 OwnedGateUnit[gateID].Cannons = amount;
                 break;
-
         }
         return true;
     }
-    
+
     public int GetUpgradeCost(UnitLevelType type)
     {
         int costMultiplier = 100;
@@ -46,7 +70,7 @@ public class Player : MonoBehaviour
         return (level * level + 1) / 2 * costMultiplier;
     }
     public int GetGateUpgradeCost(int gateID)
-    { 
+    {
         int costMultiplier = (OwnedGateUnit[gateID].GateMaxHealth -
                         (Gate[gateID].MaxHealth - 100)) / 100;
         return (Gate[gateID].IsLargeGate ? LargeGate.BaseUpgradeCost : SmallGate.BaseUpgradeCost) * costMultiplier;
@@ -71,6 +95,16 @@ public class Player : MonoBehaviour
         return true;
     }
 
+    public void StartWave()
+    {
+        CurrentWave = 1;
+        WaveText.RefreshText();
+        WaveButton.ButtonComponent.interactable = false;
+        LevelSpawner.Instance.PlayerReady();
+    }
+    #endregion
+
+    #region Data Processing
     public bool LoadData()
     {
         Player playerData = SaveManager.LoadData();
@@ -86,32 +120,9 @@ public class Player : MonoBehaviour
         Debug.Log("Data Saved");
         SaveManager.SaveData(this);
     }
-    public void StartWave()
-    {
-        CurrentWave = 1;
-        WavePanel.GetPlayerStats();
-    }
-    private void Update()
-    {
-        if(Keyboard.current.spaceKey.wasPressedThisFrame)
-        {
-            SaveData();
-        }
 
-        if (Keyboard.current.f1Key.wasPressedThisFrame)
-        {
-            Debug.Log("Data Deleted");
-            PlayerPrefs.DeleteAll();
-        }
- 
-    }
-    private void Awake()
-    {
-        Player.Instance = this;
-        Gate = new Gate[4];
-        if(!LoadData()) SaveData();
-    }
 
+    #endregion
 
 }
 [Serializable]
@@ -122,7 +133,6 @@ public class GateUnit
     public int GateMaxHealth = LargeGate.BaseHealth;
     public int Archers = 0;
     public int Cannons = 0;
-    public float GateReloadSpeed = 1;
     public Hero.GateHero GateHero = Hero.GateHero.Empty;
 }
 public enum UnitLevelType

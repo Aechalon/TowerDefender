@@ -16,7 +16,7 @@ public static class SaveManager
     private const string NoHeroDataName = "EMPT";
 
     public static void SaveData(Player player)
-    {
+    {      
         PlayerPrefs.SetString(PlayerIDKey, (Player.Instance.PlayerID +=
            Player.Instance.PlayerID == -1 ? 1 : 0 ).ToString());
         PlayerPrefs.SetInt(OwnedGoldKey, player.OwnedGold);
