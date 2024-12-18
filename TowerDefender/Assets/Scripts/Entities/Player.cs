@@ -11,6 +11,7 @@ public class Player : MonoBehaviour
     public int CurrentWave = 0; 
     public int[] UnitLevel = new int[7];
     public GateUnit[] OwnedGateUnit = new GateUnit[4];
+    public GameObject[] GateHero = new GameObject[4];
     [HideInInspector] public Gate[] Gate = new Gate[4];
     [HideInInspector] public UIText WaveText;
     [HideInInspector] public UIText GoldText;
@@ -35,8 +36,9 @@ public class Player : MonoBehaviour
     }
     private void Awake()
     {
-        Player.Instance = this;
+        Instance = this;
         Gate = new Gate[4];
+        GateHero = new GameObject[4];
         if(!LoadData()) SaveData();
     }
 

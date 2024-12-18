@@ -1,19 +1,28 @@
+
 using System;
+using System.Linq;
 using UnityEngine;
 
 public class LevelColorManager : MonoBehaviour
 {
+    public static int[] TargetLevel = {4,8,12,16,20,24};
     public static LevelColorManager Instance;
     public Color32 CurrentLevelColor {  get; private set; }
     private int _colorIncreaseRate = 40;
+    private int _currentLevel;
 
     public Color32 GetLevelColor(int level)
     {
-        if(level <= 1)
+        if (level <= 1)
+        {
+            CurrentLevelColor = new Color32(234, 83, 83, 255);
             return CurrentLevelColor = GetTargetColor(-1);
-        Color32 targetColor = GetTargetColor(level);
-        return CurrentLevelColor = targetColor;
-    }
+        }
+        for (int i = 0; i < TargetLevel.Length; i++)
+            if (level > TargetLevel[i])
+                CurrentLevelColor = GetTargetColor(TargetLevel[i]);   
+        return CurrentLevelColor;
+     }
 
     public Color32 ColorLevelIncrease(Color targetColor)
     {
@@ -24,6 +33,7 @@ public class LevelColorManager : MonoBehaviour
             CurrentLevelColor.g - _colorIncreaseRate : CurrentLevelColor.g + _colorIncreaseRate,
             CurrentLevelColor.b > targetColor.b ? 
             CurrentLevelColor.b - _colorIncreaseRate : CurrentLevelColor.b + _colorIncreaseRate);
+
         return newColor;
     }
 
@@ -38,7 +48,7 @@ public class LevelColorManager : MonoBehaviour
             16 => new Color32(255, 0, 110, 255),
             20 => new Color32(255, 0, 150, 255),
             24 => new Color32(0, 195, 255, 255),
-            _ => new Color32(234, 83, 83, 255)
+            _ => CurrentLevelColor,
         };
     }
 
@@ -52,5 +62,7 @@ public class LevelColorManager : MonoBehaviour
         }
         else { Instance = this; }
         #endregion
+
+    
     }
 }

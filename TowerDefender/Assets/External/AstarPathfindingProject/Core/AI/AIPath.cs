@@ -1,9 +1,7 @@
 using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 
 namespace Pathfinding {
-	using Pathfinding.RVO;
 	using Pathfinding.Util;
 
 	/// <summary>
@@ -260,15 +258,20 @@ namespace Pathfinding {
 			reachedEndOfPath = false;
 		}
 
-		/// <summary>
-		/// The end of the path has been reached.
-		/// If you want custom logic for when the AI has reached it's destination add it here. You can
-		/// also create a new script which inherits from this one and override the function in that script.
-		///
-		/// This method will be called again if a new path is calculated as the destination may have changed.
-		/// So when the agent is close to the destination this method will typically be called every <see cref="repathRate"/> seconds.
-		/// </summary>
-		public virtual void OnTargetReached () {
+        /// <summary>
+        /// The end of the path has been reached.
+        /// If you want custom logic for when the AI has reached it's destination add it here. You can
+        /// also create a new script which inherits from this one and override the function in that script.
+        ///
+        /// This method will be called again if a new path is calculated as the destination may have changed.
+        /// So when the agent is close to the destination this method will typically be called every <see cref="repathRate"/> seconds.
+        /// </summary>
+        ///         public EventOnTargetReached TargetReached;  
+        public PathEvent OnTargetReachedDelegate;
+		public PathEvent OnNewTargetPath;
+        public delegate void PathEvent();
+        public virtual void OnTargetReached () {
+			OnTargetReachedDelegate();
 		}
 
 		/// <summary>
@@ -304,8 +307,8 @@ namespace Pathfinding {
 			// Make sure the path contains at least 2 points
 			if (path.vectorPath.Count == 1) path.vectorPath.Add(path.vectorPath[0]);
 			interpolator.SetPath(path.vectorPath);
-
-			var graph = path.path.Count > 0 ? AstarData.GetGraph(path.path[0]) as ITransformedGraph : null;
+       
+            var graph = path.path.Count > 0 ? AstarData.GetGraph(path.path[0]) as ITransformedGraph : null;
 			movementPlane = graph != null ? graph.transform : (orientation == OrientationMode.YAxisForward ? new GraphTransform(Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(-90, 270, 90), Vector3.one)) : GraphTransform.identityTransform);
 
 			// Reset some variables
@@ -329,7 +332,9 @@ namespace Pathfinding {
 				reachedEndOfPath = true;
 				OnTargetReached();
 			}
-		}
+			else
+            OnNewTargetPath();
+        }
 
 		protected override void ClearPath () {
 			CancelCurrentPathRequest();
@@ -406,6 +411,7 @@ namespace Pathfinding {
 			if (lastDeltaTime > 0.00001f && enableRotation) {
 				Vector2 desiredRotationDirection;
 				desiredRotationDirection = velocity2D;
+		
 
 				// Rotate towards the direction we are moving in.
 				// Don't rotate when we are very close to the target.

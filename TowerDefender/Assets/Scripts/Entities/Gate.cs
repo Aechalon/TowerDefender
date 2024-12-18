@@ -1,15 +1,18 @@
 using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
+using Pathfinding;
 
 public class Gate : MonoBehaviour
 {
     static Vector3 HealthBarSizeOffset = new Vector3(.2f, .3f, .3f);
-    static float HealthBarOffset = 2f;
+    static Vector3 HeroSpawnOffset = new Vector3(0, 5, 0);
+    static float HealthBarOffset = 3f;
 
-    const string ArrowProjectilePath = "Prefabs/Arrow";
-    const string CannonballProjectilePath = "Prefabs/CannonBall";
-    const string HealthBarPrefabPath = "Prefabs/HealthBar";
+    const string ArrowProjectilePath = "Prefabs/Objects/Arrow";
+    const string CannonballProjectilePath = "Prefabs/Objects/CannonBall";
+    const string HealthBarPrefabPath = "Prefabs/UI/HealthBar";
+    const string HeroPrefabPath = "Prefabs/Hero/";
 
     [Header("Variables")]
     public int GateID;
@@ -37,7 +40,7 @@ public class Gate : MonoBehaviour
         HealthSystem = healthSystem;
         Health = healthSystem.GetHealth();
         Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(HealthBarPrefabPath).transform,
-            transform.position + new Vector3(0, HealthBarOffset, 0), Quaternion.identity);
+            transform.position + new Vector3(0, IsLargeGate ? HealthBarOffset : HealthBarOffset -1, 0), Quaternion.identity);
         _healthBar = healthBarTransform.GetComponent<HealthBar>();
         healthBarTransform.localScale = HealthBarSizeOffset;
         _healthBar.Setup(healthSystem);
@@ -50,6 +53,26 @@ public class Gate : MonoBehaviour
         GetComponent<SphereCollider>().radius = IsLargeGate ? LargeGate.GateRadius : SmallGate.GateRadius;
         Player.Instance.Gate[GateID] = this;
         Player.Instance.OwnedGateUnit[GateID].GateID = GateID;
+        SpawnHero();
+        
+    }
+    public void CheckGateHero()
+    {
+        if (Player.Instance.OwnedGateUnit[GateID].GateHero == Hero.GateHero.Empty)
+            Destroy(Player.Instance.GateHero[GateID]);
+        else
+            SpawnHero();
+    }
+
+    public void SpawnHero()
+    {
+        if (Player.Instance.OwnedGateUnit[GateID].GateHero == Hero.GateHero.Empty) return;      
+        GameObject gateHero = Instantiate(Resources.Load<GameObject>(
+        HeroPrefabPath + Player.Instance.OwnedGateUnit[GateID].GateHero),
+        transform.GetChild(2).position, Quaternion.identity);
+        for (int i = 0; i < transform.childCount - 1; i++)
+            gateHero.GetComponent<Patrol>().targets[i] = transform.GetChild(i);
+        Player.Instance.GateHero[GateID] = gateHero;
     }
 
     public void TakeDamage(int damage)
@@ -118,19 +141,26 @@ public class Gate : MonoBehaviour
         #region ArcherBuff
         float attackSpeedBuff = (Player.Instance.OwnedGateUnit[GateID].GateHero ==
             Hero.GateHero.ArcherHero ? (Hero.ArcherHero.AttackSpeedBuff / Unit.Multiplier) : 0);
-
+        float archerUpgrade = Unit.Archer.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.ArcherSpeed) * .1f);
         #endregion
+      
 
         while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
         {
             for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Archers; i++)
             {
                 if (_target == null) yield break;
-                Instantiate(Resources.Load<GameObject>(ArrowProjectilePath), transform.position + projectileOffset, Quaternion.identity)
-                .GetComponent<Projectile>().SetTarget(_target.transform);
-                yield return new WaitForSeconds(.2f);
+                Vector3 chaoticOffset = new Vector3(Random.Range(-1, 1), 0, Random.Range(-.4f, .4f));
+                Instantiate(Resources.Load<GameObject>(ArrowProjectilePath),
+                   (transform.position + chaoticOffset) + projectileOffset, Quaternion.identity)
+                .GetComponent<Projectile>().SetTarget(_target.transform, this);
+
+                yield return new WaitForSeconds(0.05f);
             }
-            yield return new WaitForSeconds(Unit.Archer.BaseAttackSpeed + attackSpeedBuff);
+         
+
+            yield return new WaitForSeconds((Unit.Archer.BaseAttackSpeed - archerUpgrade) + attackSpeedBuff);
+
         }
     }
     private IEnumerator CannonShoot(Mob _target)
@@ -138,18 +168,22 @@ public class Gate : MonoBehaviour
         Vector3 projectileOffset = IsLargeGate ?
         new Vector3(LargeGate.ProjectileOffsetX, LargeGate.ProjectileOffsetY, LargeGate.ProjectileOffsetZ) :
         new Vector3(SmallGate.ProjectileOffsetX, SmallGate.ProjectileOffsetY + LargeGate.ProjectileOffsetZ);
+
+        float cannonUpgrade = Unit.Cannon.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.CannonSpeed) * .1f);
+
         while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
         {
             for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Cannons; i++)
             {
                 if (_target == null) yield break;
+                Vector3 chaoticOffset = new Vector3(Random.Range(-.5f, .5f), 0, Random.Range(-.4f, .4f));
                 Projectile projectile = Instantiate(Resources.Load<GameObject>(CannonballProjectilePath),
-                    transform.position + projectileOffset, Quaternion.identity).GetComponent<Projectile>();
-                projectile.SetTarget(_target.transform);
+                     (transform.position + chaoticOffset) + projectileOffset, Quaternion.identity).GetComponent<Projectile>();          
+                projectile.SetTarget(_target.transform, this);
                 projectile.Launch(transform);
-                yield return new WaitForSeconds(.2f);
+                yield return new WaitForSeconds(0.05f);
             }
-            yield return new WaitForSeconds(Unit.Cannon.BaseAttackSpeed);
+            yield return new WaitForSeconds(Unit.Cannon.BaseAttackSpeed - cannonUpgrade);
         }
     }
 

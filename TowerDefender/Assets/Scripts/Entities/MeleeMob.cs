@@ -16,7 +16,7 @@ public class MeleeMob : Mob
         {
             DisableMovement(true);
             int attackType = Random.Range(0, 4);
-            PlayAnimator(attackType < 2 ? AIAnimatorState.AttackA : AIAnimatorState.AttackB);
+            PlayAnimator(attackType < 2 ? AnimationState.Anim.AttackA : AnimationState.Anim.AttackB);
             TargetGate.TakeDamage(Damage);
             yield return new WaitForSeconds(AttackSpeed);
 

@@ -29,8 +29,13 @@ public class Mob : MonoBehaviour
     {
         _aiPath = GetComponent<AIPath>();
         _animator = GetComponentInChildren<Animator>();
+        _aiPath.OnTargetReachedDelegate += EventOnTargetReached;
+        _aiPath.OnNewTargetPath += EventOnNewDestination;
     }
 
+
+    private void EventOnTargetReached() => PlayAnimator(AnimationState.Anim.Idle);
+    private void EventOnNewDestination() => PlayAnimator(AnimationState.Anim.Walk);
     private void Start()
     {
         SetupMob(true);
@@ -46,7 +51,7 @@ public class Mob : MonoBehaviour
         SetDestination(Castle.Instance.transform.position);
     }
 
-    public void PlayAnimator(AIAnimatorState state)
+    public void PlayAnimator(AnimationState.Anim state)
     {
         _animator.Play(state.ToString());
     }
@@ -54,28 +59,19 @@ public class Mob : MonoBehaviour
     public void DisableMovement(bool enable)
     {
         _stopMoving = enable;
-        PlayAnimator(_stopMoving ? AIAnimatorState.Idle : AIAnimatorState.Walk);
+        PlayAnimator(_stopMoving ? AnimationState.Anim.Idle : AnimationState.Anim.Walk);
         _aiPath.canMove = !_stopMoving;
     }
 
     public void SetDestination(Vector3 destination)
     {
         _aiPath.destination = destination;
-        PlayAnimator(AIAnimatorState.Walk);
+        PlayAnimator(AnimationState.Anim.Walk);
     }
     public void TakeDamage(Projectile projectile, int damage)
-    {
-        // Apply Cannon Hero Buff
-        #region Cannon Hero Buff
-        if (EnemyUnit == null) return;
-        if (projectile == null) return;
-        float cannonBuff = EnemyUnit.GateHero == Hero.GateHero.BomberHero ?
-            (Hero.BomberHero.DamageBuff/Unit.Multiplier) : 0;
-        float totalDamage = projectile.IsProjectileArrow() ?
-            (Unit.Archer.BaseDamage) : (Unit.Cannon.BaseDamage + cannonBuff);
-        #endregion
-        HealthSystem.Damage(Mathf.RoundToInt(totalDamage));
-        PlayAnimator(AIAnimatorState.Hit);
+    { 
+        HealthSystem.Damage(Mathf.RoundToInt(damage));
+        PlayAnimator(AnimationState.Anim.Hit);
         Health = HealthSystem.GetHealth();
         if (Health < 1) Die();
     }
@@ -98,7 +94,7 @@ public class Mob : MonoBehaviour
     public virtual void Die()
     {
        DisableMovement(true);
-       PlayAnimator(AIAnimatorState.Die); 
+       PlayAnimator(AnimationState.Anim.Die); 
 
         if(_healthBar != null) 
        Destroy(_healthBar.gameObject);
@@ -106,15 +102,5 @@ public class Mob : MonoBehaviour
        Destroy(this);
     }
 
-    public enum AIAnimatorState
-    {
-        Idle,
-        Walk,
-        AttackA,
-        AttackB,
-        Hit,
-        Die,
-        Run
-    }
 
 }
