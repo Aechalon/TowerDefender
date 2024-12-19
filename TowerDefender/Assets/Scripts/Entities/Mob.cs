@@ -1,4 +1,5 @@
 using Pathfinding;
+using System.Collections;
 using UnityEngine;
 
 public class Mob : MonoBehaviour
@@ -13,9 +14,8 @@ public class Mob : MonoBehaviour
     public float AttackSpeed { get; private set; }
     public float AttackRange { get; private set; }
     public bool IsMelee { get; private set; }
-
+    public bool IsStunned { get; private set; }
     private HealthBar _healthBar;
-    private string _healthBarPrefabPath = "Prefabs/HealthBar";
 
     public HealthSystem HealthSystem { get; private set; }
     public Gate TargetGate { get; private set; }
@@ -43,7 +43,8 @@ public class Mob : MonoBehaviour
         HealthSystem healthSystem = new HealthSystem(100);
         HealthSystem = healthSystem;
         Health = healthSystem.GetHealth();
-        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(_healthBarPrefabPath).transform,
+   
+        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(BaseHealthSystem.HealthBarPrefabPath).transform,
             transform.position + new Vector3(0,HealthBarOffset,0) , Quaternion.identity, transform);
         _healthBar = healthBarTransform.GetComponent<HealthBar>();
         healthBarTransform.localScale = HealthBarSizeOffset;
@@ -62,13 +63,15 @@ public class Mob : MonoBehaviour
         PlayAnimator(_stopMoving ? AnimationState.Anim.Idle : AnimationState.Anim.Walk);
         _aiPath.canMove = !_stopMoving;
     }
+    public void Stunned(float seconds) => StartCoroutine(IEStunned(seconds));
+
 
     public void SetDestination(Vector3 destination)
     {
         _aiPath.destination = destination;
         PlayAnimator(AnimationState.Anim.Walk);
     }
-    public void TakeDamage(Projectile projectile, int damage)
+    public void TakeDamage(int damage)
     { 
         HealthSystem.Damage(Mathf.RoundToInt(damage));
         PlayAnimator(AnimationState.Anim.Hit);
@@ -101,6 +104,17 @@ public class Mob : MonoBehaviour
        Destroy(gameObject, 2f);
        Destroy(this);
     }
+
+    private IEnumerator IEStunned(float seconds)
+    {
+        DisableMovement(true);
+        IsStunned = true;
+        PlayAnimator(AnimationState.Anim.Stunned);
+        yield return new WaitForSeconds(seconds);
+        IsStunned = false;
+        DisableMovement(false);
+    }
+
 
 
 }

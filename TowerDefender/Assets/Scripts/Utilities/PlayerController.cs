@@ -20,13 +20,13 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Vector2 _depthBound = new Vector2(-8, 1);
     [SerializeField] private Vector2 _widthBound = new Vector2(-4, 3);
     [SerializeField] private Vector2 _heightBound = new Vector2(12, 2);
-    [SerializeField] private float _maxDistanceToInteract = 200;
+    [SerializeField] private LayerMask _ignoreLayers;
 
     public Vector3 TouchStart { get; private set; }
     public Vector2 TouchPosition{ get; private set; }
     public bool Drag { get; private set; }
     public float MouseScrollY { get; private set; }
-    public float GroundZ { get; private set; }
+    public float GroundZ;
 
     public InputSystem_Actions PlayerInput { get; private set; }
 
@@ -50,20 +50,29 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
-
         if (PlayerInput.Player.Click.WasPressedThisFrame())
         {
             if (EventSystem.current.IsPointerOverGameObject()) return;
             if (Player.Instance.OnMenu) return;
+            if(GameManager.Instance.PlayerReady)
+            {
+                TouchStart = GetWorldPosition(GroundZ);
+                return;
+            }
             _ray = Camera.main.ScreenPointToRay(PlayerInput.UI.Touch.ReadValue<Vector2>());
-            if (Physics.Raycast(_ray, out _hit))
+            if (Physics.Raycast(_ray, out _hit, 1000, ~_ignoreLayers))
+            {
                 if (_hit.collider.TryGetComponent(out Gate gate))
                 {
                     unitPanel.SetActive(true);
                     unitPanel.GetComponent<UnitHandler>().StartCanvas(gate);
                 }
+                else if (_hit.collider.TryGetComponent(out WallMount wallMount))
+                    wallMount.SpawnArcherUnit();
                 else
                     TouchStart = GetWorldPosition(GroundZ);
+            }
+                
         }
 
         if (Player.Instance.OnMenu) return;
@@ -79,9 +88,7 @@ public class PlayerController : MonoBehaviour
             _mainCamera.transform.position = new Vector3(Mathf.Clamp(desiredDirection.x, _widthBound.x, _widthBound.y),
                 desiredDirection.y, Mathf.Clamp(desiredDirection.z, _depthBound.x, _depthBound.y));
         }
-           HandleMouseScroll(MouseScrollY);
-
-
+         HandleMouseScroll(MouseScrollY);
     }
 
     private Vector3 GetWorldPosition(float z)

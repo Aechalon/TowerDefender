@@ -1,5 +1,12 @@
 fileFormatVersion: 2
 guid: 5cb135253615eff40a7114ad23841982
+AssetOrigin:
+  serializedVersion: 1
+  productId: 288957
+  packageName: Low-Poly Medieval Fantasy Heroes - Basic Pack
+  packageVersion: 1.2.1
+  assetPath: Assets/External/PolysplitGames/LowPolyMedievalFantasyHeroes/BasicHeroes/F_Hunter.fbx
+  uploadId: 710739
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
@@ -8,7 +15,7 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: genericRGBMat_Body
-    second: {fileID: 2100000, guid: bfb0835dcb5653d40956a4576b667f2d, type: 2}
+    second: {fileID: 2100000, guid: aede60c9596bbfb439bf67deaa73d75b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -26,8 +33,6 @@ ModelImporter:
     optimizeGameObjects: 0
     removeConstantScaleCurves: 0
     motionNodeName: 
-    rigImportErrors: 
-    rigImportWarnings: 
     animationImportErrors: 
     animationImportWarnings: 
     animationRetargetingWarnings: 
@@ -1233,8 +1238,7 @@ ModelImporter:
     hasTranslationDoF: 0
     hasExtraRoot: 1
     skeletonHasParents: 1
-  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: d49c65de9fce66146b5d0e164b1f9d2d,
-    type: 3}
+  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: d49c65de9fce66146b5d0e164b1f9d2d, type: 3}
   autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 3
   humanoidOversampling: 1
@@ -1246,10 +1250,3 @@ ModelImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 288957
-  packageName: Low-Poly Medieval Fantasy Heroes - Basic Pack
-  packageVersion: 1.2.1
-  assetPath: Assets/External/PolysplitGames/LowPolyMedievalFantasyHeroes/BasicHeroes/F_Hunter.fbx
-  uploadId: 710739

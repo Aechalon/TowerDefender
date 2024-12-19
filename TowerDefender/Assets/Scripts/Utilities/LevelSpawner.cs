@@ -1,5 +1,7 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
+
 public class LevelSpawner : MonoBehaviour
 {
     public static LevelSpawner Instance;
@@ -12,7 +14,7 @@ public class LevelSpawner : MonoBehaviour
     public int CurrentWaveIndex { get; private set; }
     public int TotalMobs { get; private set; }
     public int TotalWaves { get; private set; }
-
+    public List<Mob> SpawnedMobs { get; private set; }
     private bool _readyToCountDown;
     private void Start()
     {     
@@ -28,6 +30,7 @@ public class LevelSpawner : MonoBehaviour
 
     private IEnumerator StartWave()
     {
+        SpawnedMobs = new List<Mob>();
         foreach (Wave wave in Waves)
             foreach (Mob mob in wave.Mobs)
                 TotalMobs++;
@@ -54,9 +57,11 @@ public class LevelSpawner : MonoBehaviour
         {
             for (int i = 0; i < Waves[CurrentWaveIndex].Mobs.Length; i++)
             {
-                Instantiate(Waves[CurrentWaveIndex].Mobs[i],
-                    _spawnPoint.transform.position, Quaternion.identity);
-
+                Vector3 chaoticOffset = new Vector3(Random.Range(-3, 1), 0, Random.Range(-.7f, .7f));
+                
+                Mob mob = Instantiate(Waves[CurrentWaveIndex].Mobs[i],
+                    _spawnPoint.transform.position + chaoticOffset, Quaternion.identity).GetComponent<Mob>();
+                SpawnedMobs.Add(mob);   
                 yield return new WaitForSeconds(CurrentLevel.TimeToNextEnemy);
             }
         }

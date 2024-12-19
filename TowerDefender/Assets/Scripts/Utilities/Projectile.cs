@@ -45,7 +45,7 @@ public class Projectile : MonoBehaviour
         float clampedCurve = Mathf.Clamp(value, 0, value);
 
         float time = Mathf.Sqrt(-2 * ProjectileData.CurveHeight / ProjectileData.Gravity) + Mathf.Sqrt(2 * clampedCurve);
-        Vector3 velocityY = Vector3.up * Mathf.Sqrt(-1 * ProjectileData.Gravity * ProjectileData.CurveHeight);
+        Vector3 velocityY = Vector3.up * Mathf.Sqrt(-1f * ProjectileData.Gravity * ProjectileData.CurveHeight);
         Vector3 velocityXZ = displacementXZ / time;
 
         return new LaunchData(velocityXZ + velocityY * -Mathf.Sign(ProjectileData.Gravity), time);
@@ -67,16 +67,20 @@ public class Projectile : MonoBehaviour
         if(other.TryGetComponent(out Mob mob))
         {
             #region Bomber Hero Buff
-            GateUnit unitOrigin = Player.Instance.OwnedGateUnit[GateOrigin.GateID];
-            float bomberBuff = unitOrigin.GateHero == Hero.GateHero.BomberHero ?
-                (Hero.BomberHero.DamageBuff / Unit.Multiplier) : 0;
             int archerUpgrade = Player.Instance.GetUnitLevel(UnitLevelType.ArcherDamage);
-            int cannonUpgrade = Player.Instance.GetUnitLevel(UnitLevelType.CannonDamage);
-            float totalDamage = IsArrow ?
-                (Unit.Archer.BaseDamage * archerUpgrade) : ((Unit.Cannon.BaseDamage * cannonUpgrade) + bomberBuff);
+            float totalDamage = Unit.Archer.BaseDamage * archerUpgrade;
+            if (GateOrigin != null)
+            {
+                GateUnit unitOrigin = Player.Instance.OwnedGateUnit[GateOrigin.GateID];
+                float bomberBuff = unitOrigin.GateHero == Hero.GateHero.BomberHero ?
+                    (Hero.BomberHero.DamageBuff / Unit.Multiplier) : 0;
+                int cannonUpgrade = Player.Instance.GetUnitLevel(UnitLevelType.CannonDamage);
+                totalDamage = IsArrow ?
+                    (Unit.Archer.BaseDamage * archerUpgrade) : ((Unit.Cannon.BaseDamage * cannonUpgrade) + bomberBuff);
+            }
 
             #endregion
-            mob.TakeDamage(this, Mathf.RoundToInt(totalDamage));
+            mob.TakeDamage(Mathf.RoundToInt(totalDamage));
             Destroy(gameObject);
         }
     }

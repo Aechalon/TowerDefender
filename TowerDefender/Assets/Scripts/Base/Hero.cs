@@ -12,6 +12,9 @@ public class Hero{
     {
         public static int BaseDamage = 80;
         public static int BaseUpgradeCost = 100;
+        public static int BaseLevel = 1;
+        public static float BaseSkillDamage = 100;
+        public static float Cooldown = 10;
         public static float BaseAttackSpeed = 1f;
         public static float BaseAttackRange = 10;
         public static float AttackSpeedBuff = 0f;
@@ -22,6 +25,9 @@ public class Hero{
     {
         public static int BaseDamage = 20;
         public static int BaseUpgradeCost = 100;
+        public static int BaseLevel = 1;
+        public static float BaseSkillDamage = 5;
+        public static float Cooldown = 10;
         public static float BaseAttackSpeed = .3f;
         public static float BaseAttackRange = 10;
         public static float AttackSpeedBuff = 0f;
@@ -32,6 +38,9 @@ public class Hero{
     {
         public static int BaseDamage = 30;
         public static int BaseUpgradeCost = 100;
+        public static int BaseLevel = 1;
+        public static float BaseSkillDamage = 100;
+        public static float Cooldown = 10;
         public static float BaseAttackSpeed = .3f;
         public static float BaseAttackRange = 10;
         public static float AttackSpeedBuff = 50f;

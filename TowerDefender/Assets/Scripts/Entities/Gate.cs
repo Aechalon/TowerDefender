@@ -5,21 +5,32 @@ using Pathfinding;
 
 public class Gate : MonoBehaviour
 {
-    static Vector3 HealthBarSizeOffset = new Vector3(.2f, .3f, .3f);
+    static Vector3 HealthBarSizeOffset = new Vector3(.1f, .2f, .2f);
     static Vector3 HeroSpawnOffset = new Vector3(0, 5, 0);
+    static Vector3 GateColliderOffset = new Vector3(0, -.3f, 0);
+    static Vector3 CannonScaleOffset = new Vector3(2, 2, 2);
+    static Vector3[] CannonPositionOffset = new Vector3[2]
+    {
+        new Vector3(-7.5f, 10, -1.5f),
+        new Vector3(8.5f, 10, -1.5f)
+    };
     static float HealthBarOffset = 3f;
 
     const string ArrowProjectilePath = "Prefabs/Objects/Arrow";
     const string CannonballProjectilePath = "Prefabs/Objects/CannonBall";
-    const string HealthBarPrefabPath = "Prefabs/UI/HealthBar";
+    const string CannonPrefabPath = "Prefabs/Unit/Cannon";
     const string HeroPrefabPath = "Prefabs/Hero/";
+    const string GateColliderPrefab = "Prefabs/Objects/GateCollider";
 
     [Header("Variables")]
     public int GateID;
     public bool IsLargeGate;
-    public Mob _archerTargetMob { get; private set; }
-    public Mob _cannonTargetMob { get; private set; }
+    public Transform Bridge {  get; private set; }
+    public Mob ArcherTargetMob {  get; private set; }
+    public Mob CannonTargetMob {  get; private set; }
     public HealthSystem HealthSystem { get; private set; }
+    public GateCollider GateCollider { get; private set; }
+    public CannonUnit[] Cannon { get; private set; }
   
     public int Health {  get; private set; }
     public int MaxHealth {  get; private set; }
@@ -28,53 +39,105 @@ public class Gate : MonoBehaviour
     public int AllowedCannons = 2;
 
     private HealthBar _healthBar;
-    private Transform _currentTargetTransform;
 
     private MeshFilter _gateMeshFilter;
 
-    public List<Mob> _targetPool = new List<Mob>();
+    public List<Mob> TargetPool = new List<Mob>();
 
-    public void SpawnHealthBar()
+
+    private void Start()
     {
-        HealthSystem healthSystem = new HealthSystem(Player.Instance.OwnedGateUnit[GateID].GateMaxHealth);
-        HealthSystem = healthSystem;
-        Health = healthSystem.GetHealth();
-        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(HealthBarPrefabPath).transform,
-            transform.position + new Vector3(0, IsLargeGate ? HealthBarOffset : HealthBarOffset -1, 0), Quaternion.identity);
-        _healthBar = healthBarTransform.GetComponent<HealthBar>();
-        healthBarTransform.localScale = HealthBarSizeOffset;
-        _healthBar.Setup(healthSystem);
+        SavedGateData();
+        GateSetUp();
     }
-
     public void GateSetUp()
     {
-        SpawnHealthBar();
-        _gateMeshFilter = GetComponent<MeshFilter>();
-        GetComponent<SphereCollider>().radius = IsLargeGate ? LargeGate.GateRadius : SmallGate.GateRadius;
+        AllowedCannons = IsLargeGate ? LargeGate.AllowedCannons : SmallGate.AllowedCannons;
+        AllowedArchers = IsLargeGate ? LargeGate.AllowedArchers : SmallGate.AllowedArchers;
+        Cannon = new CannonUnit[LargeGate.AllowedCannons];
+        GameObject GateColliderChild =
+            Instantiate(Resources.Load<GameObject>(GateColliderPrefab), transform.position + GateColliderOffset, transform.rotation);
+        GateColliderChild.GetComponent<SphereCollider>().radius = IsLargeGate ? LargeGate.GateRadius : SmallGate.GateRadius;
+        GateCollider = GateColliderChild.GetComponent<GateCollider>();
+        GateCollider.SetOwner(this);
         Player.Instance.Gate[GateID] = this;
         Player.Instance.OwnedGateUnit[GateID].GateID = GateID;
+
         SpawnHero();
-        
+        SpawnCannon();
+        if (!IsLargeGate) return;
+        Bridge = transform.GetChild(transform.childCount - 1);
+        Bridge.gameObject.SetActive(false);
     }
     public void CheckGateHero()
     {
+        if (Player.Instance.GateHero[GateID] != null && Player.Instance.OwnedGateUnit[GateID].GateHero != Player.Instance.GateHero[GateID]
+            .GetComponent<HeroUnit>().HeroType && Player.Instance.OwnedGateUnit[GateID].GateHero != Hero.GateHero.Empty)
+        {
+            Destroy(Player.Instance.GateHero[GateID]);
+            GameObject newHero = SpawnHero();
+            Player.Instance.GateHero[GateID] = newHero;
+            return;
+        }
         if (Player.Instance.OwnedGateUnit[GateID].GateHero == Hero.GateHero.Empty)
             Destroy(Player.Instance.GateHero[GateID]);
         else
             SpawnHero();
     }
 
-    public void SpawnHero()
+    public GameObject SpawnHero()
     {
-        if (Player.Instance.OwnedGateUnit[GateID].GateHero == Hero.GateHero.Empty) return;      
+        if (Health <= 0) return null;
+        if (Player.Instance.OwnedGateUnit[GateID].GateHero == Hero.GateHero.Empty) return null;
+        if (Player.Instance.GateHero[GateID] != null && 
+            Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().HeroType == 
+            Player.Instance.OwnedGateUnit[GateID].GateHero) return Player.Instance.GateHero[GateID];
         GameObject gateHero = Instantiate(Resources.Load<GameObject>(
         HeroPrefabPath + Player.Instance.OwnedGateUnit[GateID].GateHero),
         transform.GetChild(2).position, Quaternion.identity);
-        for (int i = 0; i < transform.childCount - 1; i++)
+        for (int i = 0; i < transform.childCount - 2; i++)
             gateHero.GetComponent<Patrol>().targets[i] = transform.GetChild(i);
-        Player.Instance.GateHero[GateID] = gateHero;
+        gateHero.GetComponent<HeroUnit>().SetGate(this);
+        return Player.Instance.GateHero[GateID] = gateHero;
     }
 
+    public void SpawnCannon()
+    {
+        if (Health <= 0) return;
+        for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Cannons; i++ )
+        {
+            if (Cannon[i] != null) continue;
+            CannonUnit cannon = Instantiate(Resources.Load<GameObject>(CannonPrefabPath),
+            transform.position, transform.rotation, transform).GetComponent<CannonUnit>();
+            cannon.transform.localPosition += CannonPositionOffset[i];
+            cannon.transform.localScale += CannonScaleOffset;
+            Cannon[i] = cannon;
+        }
+    }
+
+   
+    private void SavedGateData()
+    {
+        SpawnHealthBar();
+        _gateMeshFilter = GetComponent<MeshFilter>();
+        int gatehealth = Player.Instance.OwnedGateUnit[GateID].GateHealth;
+        Health = gatehealth;
+        HealthSystem.SetHealth(gatehealth);
+        SwapMesh();
+    }
+
+    #region Health
+    public void SpawnHealthBar()
+    {
+        HealthSystem healthSystem = new HealthSystem(Player.Instance.OwnedGateUnit[GateID].GateMaxHealth);
+        HealthSystem = healthSystem;
+        Health = healthSystem.GetHealth();
+        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(BaseHealthSystem.HealthBarPrefabPath).transform,
+            transform.position + new Vector3(0, IsLargeGate ? HealthBarOffset : HealthBarOffset - 1, 0), Quaternion.identity);
+        _healthBar = healthBarTransform.GetComponent<HealthBar>();
+        healthBarTransform.localScale = HealthBarSizeOffset;
+        _healthBar.Setup(healthSystem);
+    }
     public void TakeDamage(int damage)
     {
         HealthSystem.Damage(damage);
@@ -93,44 +156,21 @@ public class Gate : MonoBehaviour
         HealthSystem.SetHealth(health);
         SwapMesh();
     }
-
-    public void SetTarget(Transform targetTransform) => _currentTargetTransform = targetTransform;
-
     public void Die()
     {
         SwitchMeshLargeGate(GateMesh.LargeGateDamageLevel.Length - 1);
         SwitchMeshSmallGate(GateMesh.LargeGateDamageLevel.Length - 1);
         _healthBar.gameObject.SetActive(false);
-        transform.GetComponent<Collider>().enabled = false;
+        transform.GetComponent<BoxCollider>().enabled = false;
+        if (Player.Instance.GateHero[GateID] != null)
+        Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().Die();
+        if (!IsLargeGate) return;
+        if(Bridge==null) return;
+        Bridge.gameObject.SetActive(true);
     }
+    #endregion
 
-    private void SwapMesh()
-    {
-        if (Health > (LargeGate.BaseHealth * .2f)) return;
-        SwitchMeshLargeGate(1);
-        SwitchMeshSmallGate(1);
-        if (Health < 1) Die();
-    }
-
-    private void SavedGateData()
-    {
-        int gatehealth = Player.Instance.OwnedGateUnit[GateID].GateHealth;
-        Health = gatehealth;
-        HealthSystem.SetHealth(gatehealth);
-        SwapMesh();
-    }
-    private void Start()
-    {
-        GateSetUp();
-        SavedGateData();
-    }
-  
-    public GateUnit OnMouseClick()
-    {
-        if (GameManager.Instance.PlayerReady) return null;
-        return Player.Instance.OwnedGateUnit[GateID];
-
-    }
+    #region IENumerators
 
     private IEnumerator ArcherShoot(Mob _target)
     {
@@ -143,8 +183,6 @@ public class Gate : MonoBehaviour
             Hero.GateHero.ArcherHero ? (Hero.ArcherHero.AttackSpeedBuff / Unit.Multiplier) : 0);
         float archerUpgrade = Unit.Archer.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.ArcherSpeed) * .1f);
         #endregion
-      
-
         while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
         {
             for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Archers; i++)
@@ -154,21 +192,13 @@ public class Gate : MonoBehaviour
                 Instantiate(Resources.Load<GameObject>(ArrowProjectilePath),
                    (transform.position + chaoticOffset) + projectileOffset, Quaternion.identity)
                 .GetComponent<Projectile>().SetTarget(_target.transform, this);
-
                 yield return new WaitForSeconds(0.05f);
             }
-         
-
             yield return new WaitForSeconds((Unit.Archer.BaseAttackSpeed - archerUpgrade) + attackSpeedBuff);
-
         }
     }
     private IEnumerator CannonShoot(Mob _target)
     {
-        Vector3 projectileOffset = IsLargeGate ?
-        new Vector3(LargeGate.ProjectileOffsetX, LargeGate.ProjectileOffsetY, LargeGate.ProjectileOffsetZ) :
-        new Vector3(SmallGate.ProjectileOffsetX, SmallGate.ProjectileOffsetY + LargeGate.ProjectileOffsetZ);
-
         float cannonUpgrade = Unit.Cannon.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.CannonSpeed) * .1f);
 
         while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
@@ -176,21 +206,33 @@ public class Gate : MonoBehaviour
             for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Cannons; i++)
             {
                 if (_target == null) yield break;
-                Vector3 chaoticOffset = new Vector3(Random.Range(-.5f, .5f), 0, Random.Range(-.4f, .4f));
+                Cannon[i].SetTarget(_target);
+                Cannon[i].LookAtTarget(_target);
                 Projectile projectile = Instantiate(Resources.Load<GameObject>(CannonballProjectilePath),
-                     (transform.position + chaoticOffset) + projectileOffset, Quaternion.identity).GetComponent<Projectile>();          
+                     Cannon[i].FirePoint.transform.position, Quaternion.identity).GetComponent<Projectile>();
                 projectile.SetTarget(_target.transform, this);
-                projectile.Launch(transform);
+                projectile.Launch(Cannon[i].FirePoint.transform);
                 yield return new WaitForSeconds(0.05f);
             }
             yield return new WaitForSeconds(Unit.Cannon.BaseAttackSpeed - cannonUpgrade);
         }
+    }
+    #endregion
+
+    #region Mesh
+    private void SwapMesh()
+    {
+        if (Health > (LargeGate.BaseHealth * .2f)) return;
+        SwitchMeshLargeGate(1);
+        SwitchMeshSmallGate(1);
+        if (Health < 1) Die();
     }
 
     public void SwitchMeshLargeGate(int damageLevel)
     {
         if (!IsLargeGate) return;
         _gateMeshFilter.mesh = Resources.Load<Mesh>(GateMesh.LargeGateMeshPrefabPath + GateMesh.LargeGateDamageLevel[damageLevel]);
+        transform.GetChild(2).gameObject.SetActive(damageLevel < 2);
     }
     public void SwitchMeshSmallGate(int damageLevel)
     {
@@ -199,38 +241,41 @@ public class Gate : MonoBehaviour
             transform.GetChild(i).GetComponent<MeshFilter>().mesh =
                 Resources.Load<Mesh>(GateMesh.SmallGateMeshPrefabPath + GateMesh.SmallGateDamageLevel[damageLevel] + transform.GetChild(i).name.ToString());
     }
+    #endregion
+
+    #region Mob Pooling
+
     public void ReleaseFromPool(Mob mob)
     {
-        int index = _targetPool.IndexOf(mob);
-        if(index >= 0)
-        _targetPool.RemoveAt(index);
+        int index = TargetPool.IndexOf(mob);
+        if (index >= 0)
+            TargetPool.RemoveAt(index);
     }
-    private Mob PickTargetFromPool()
+    public Mob PickTargetFromPool()
     {
-        int i = Random.Range(0, _targetPool.Count);
-        if (_targetPool[i] != null)
-        return _targetPool[i];
+        int i = Random.Range(0, TargetPool.Count);
+        if (TargetPool[i] != null)
+            return TargetPool[i];
         return PickTargetFromPool();
     }
-    public void OnTriggerEnter(Collider collision)
+
+    public void StartShoot()
     {
-        if (collision.TryGetComponent(out Mob mob))
+        if (ArcherTargetMob == null)
         {
-            _targetPool.Add(mob);
-            mob.GetAggro(this);
-            if (_archerTargetMob == null)
-            {
-                _archerTargetMob = PickTargetFromPool();
-                StartCoroutine(ArcherShoot(_archerTargetMob));
-            }
-            if (_cannonTargetMob == null)
-            {
-                _cannonTargetMob = PickTargetFromPool();
-                StartCoroutine(CannonShoot(_cannonTargetMob));
-            }
-            
+            ArcherTargetMob = PickTargetFromPool();
+            StartCoroutine(ArcherShoot(ArcherTargetMob));
         }
+        if (CannonTargetMob == null)
+        {
+            CannonTargetMob = PickTargetFromPool();
+            StartCoroutine(CannonShoot(CannonTargetMob));
+        }
+        if (Player.Instance.GateHero[GateID] != null)
+            Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().TargetMob = PickTargetFromPool();
     }
+    #endregion
 
 
+   
 }

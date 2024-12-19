@@ -8,6 +8,7 @@ public static class AnimationState
         AttackB,
         Hit,
         Die,
-        Run
+        Run,
+        Stunned
     }
 }

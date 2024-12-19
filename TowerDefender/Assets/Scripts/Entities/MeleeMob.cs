@@ -12,9 +12,10 @@ public class MeleeMob : Mob
 
     private IEnumerator AttackTarget()
     {
+        DisableMovement(true);
         while (TargetGate.Health > 0)
         {
-            DisableMovement(true);
+            yield return new WaitUntil(() => !IsStunned);
             int attackType = Random.Range(0, 4);
             PlayAnimator(attackType < 2 ? AnimationState.Anim.AttackA : AnimationState.Anim.AttackB);
             TargetGate.TakeDamage(Damage);

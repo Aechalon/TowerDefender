@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -8,7 +7,7 @@ using UnityEngine.UI;
 
 public class UnitHandler : MonoBehaviour
 {
-    private GateUnit _newGateUnit;
+    public GateUnit _newGateUnit;
     private GateUnit _currentGateUnit;
     private int _totalCost;
     private Gate _currentSelectedGate;
@@ -46,6 +45,7 @@ public class UnitHandler : MonoBehaviour
         _newGateUnit = new GateUnit
         {
             GateID = gate.GateID,
+            GateHero = _currentGateUnit.GateHero
         };
         _totalCost = 0;
         StartCoroutine(SetupCanvas());
@@ -144,28 +144,30 @@ public class UnitHandler : MonoBehaviour
     public void AddHero(int type)
     {
         _toggle = !_toggle;
-        _newGateUnit.GateHero = Hero.GateHero.Empty;
-        int heroCost;
+        if (!_onLoad) return;
         if (Player.Instance.OwnedGateUnit[_currentGateUnit.GateID].GateHero == Hero.GateHero.Empty &&
             (int)Player.Instance.OwnedGateUnit[_currentGateUnit.GateID].GateHero != type)
         {
-            heroCost = _toggle ? 100 : -100;
-            _totalCost += heroCost;
+            _totalCost += _toggle ? 100 : -100;;
             _newGateUnit.GateHero = (Hero.GateHero)Enum.Parse(typeof(Hero.GateHero), type.ToString());
-            Debug.Log("Purchase" + heroCost);
-            Player.Instance.GoldText.RefreshText();
-            UpdateCanvas();
-
+            Debug.Log("Purchase");
+        }
+        else if(Player.Instance.OwnedGateUnit[_currentGateUnit.GateID].GateHero != Hero.GateHero.Empty &&
+            (int)Player.Instance.OwnedGateUnit[_currentGateUnit.GateID].GateHero != type)
+        {
+            Debug.Log("Replace");    
+            _newGateUnit.GateHero = (Hero.GateHero)Enum.Parse(typeof(Hero.GateHero), type.ToString());
+            _totalCost += 100;
         }
         else
         {
-            if (!_onLoad) return;
             Debug.Log("Refund");
-            GetButton(UnitHandlerElement.Content.Gold).interactable = true;
             _newGateUnit.GateHero = Hero.GateHero.Empty;
-            _totalCost += -100;
-            Player.Instance.GoldText.RefreshText();          
-        }   
+            _totalCost += _toggle ? 100 : -100;         
+        }
+        Player.Instance.GoldText.RefreshText();
+        UpdateCanvas();
+        GetButton(UnitHandlerElement.Content.Gold).interactable = true;
     }
     public void ProceedCanvas()
     {
@@ -180,6 +182,7 @@ public class UnitHandler : MonoBehaviour
         Player.Instance.Gate[_currentGateUnit.GateID].SetMaxHealth(_newGateUnit.GateMaxHealth);
         Player.Instance.Gate[_currentGateUnit.GateID].SetHealth(_currentGateUnit.GateHealth);
         Player.Instance.Gate[_currentGateUnit.GateID].CheckGateHero();
+        Player.Instance.Gate[_currentGateUnit.GateID].SpawnCannon();
         Player.Instance.SaveData();
         ResetCanvas();
         // Add SFX
@@ -197,9 +200,6 @@ public class UnitHandler : MonoBehaviour
     public void ResetCanvas()
     {
         SetUnitHandlerText(UnitHandlerElement.Content.Cost, string.Empty);
-        GetToggle(UnitHandlerElement.Content.HeroA).isOn = false;
-        GetToggle(UnitHandlerElement.Content.HeroB).isOn = false;
-        GetToggle(UnitHandlerElement.Content.HeroC).isOn = false;
         GetButton(UnitHandlerElement.Content.Gold).interactable = false;
         _currentSelectedGate = null;
         Player.Instance.SetPlayerOnMenu(false);
