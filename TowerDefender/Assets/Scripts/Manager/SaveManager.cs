@@ -14,6 +14,11 @@ public static class SaveManager
     private const string BomberHeroDataName = "BOMB"; 
     private const string HealerHeroDataName = "HEAL"; 
     private const string NoHeroDataName = "EMPT";
+    private const string SettingsKey = "Settings_KEY";
+    private const string PanSpeedKey = "PanSpeed_KEY";
+    private const string ZoomSpeedKey = "ZoomSpeed_KEY";
+    private const string BGMVolumeKey = "BGMVolume_KEY";
+    private const string SFXVolumeKey = "SFXVolume_KEY";
 
     public static void SaveData(Player player)
     {      
@@ -23,6 +28,11 @@ public static class SaveManager
         PlayerPrefs.SetInt(CurrentWaveKey, player.CurrentWave);
         PlayerPrefs.SetString(UnitLevelKey, ConvertUnitLevelToStringData(player.UnitLevel));
         PlayerPrefs.SetString(UnitKey, ConvertUnitToStringData(player.OwnedGateUnit));
+        PlayerPrefs.SetInt(SettingsKey, player.SettingsChanged ? 1 : 0);
+        PlayerPrefs.SetInt(PanSpeedKey, player.PanSpeed);
+        PlayerPrefs.SetInt(ZoomSpeedKey, player.ZoomSpeed);
+        PlayerPrefs.SetFloat(BGMVolumeKey, player.BGM);
+        PlayerPrefs.SetFloat(SFXVolumeKey, player.SFX);
         PlayerPrefs.Save();
     }
 
@@ -37,6 +47,11 @@ public static class SaveManager
             CurrentWave = PlayerPrefs.GetInt(CurrentWaveKey),
             OwnedGateUnit = ConvertStringDataToUnit(PlayerPrefs.GetString(UnitKey)),
             UnitLevel = ConvertStringDataToUnitLevel(PlayerPrefs.GetString(UnitLevelKey)),
+            SettingsChanged = PlayerPrefs.GetInt(SettingsKey) == 1,
+            PanSpeed = PlayerPrefs.GetInt(PanSpeedKey),
+            ZoomSpeed = PlayerPrefs.GetInt(ZoomSpeedKey),
+            BGM = PlayerPrefs.GetFloat(BGMVolumeKey),
+            SFX = PlayerPrefs.GetFloat(SFXVolumeKey),
         };
      
     }

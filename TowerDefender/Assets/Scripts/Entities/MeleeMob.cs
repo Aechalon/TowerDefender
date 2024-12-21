@@ -5,9 +5,14 @@ public class MeleeMob : Mob
 {
     [SerializeField] private bool _isMelee;
 
-    public override void SetupMob(bool isMelee)
+    public override void SetupMob()
     {
-        base.SetupMob(isMelee);
+        IsMelee = _isMelee;
+        Health = BaseMob.Melee.BaseHealth;
+        Damage = BaseMob.Melee.BaseDamage;
+        Speed = BaseMob.Melee.BaseSpeed;
+        AttackSpeed = BaseMob.Melee.BaseAttackSpeed;
+        AttackRange = BaseMob.Melee.BaseAttackRange;
     }
 
     private IEnumerator AttackTarget()
@@ -30,9 +35,9 @@ public class MeleeMob : Mob
 
     }
     public override void Die()
-    {   
-        if (TargetGate != null) 
-        TargetGate.ReleaseFromPool(this);
+    {
+        Player.Instance.AddCoin(BaseMob.Range.BaseGoldDrop);
+        Player.Instance.GoldText.RefreshText();
         base.Die();
     }
 
@@ -43,6 +48,7 @@ public class MeleeMob : Mob
             GetAggro(gate);
             StartCoroutine(AttackTarget());
         }
+
     }
 
 

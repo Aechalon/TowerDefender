@@ -172,7 +172,7 @@ public class UnitHandler : MonoBehaviour
     public void ProceedCanvas()
     {
         if (_currentSelectedGate == null) return;
-        Player.Instance.OwnedGold -= _totalCost;
+        Player.Instance.RemoveCoin(_totalCost);
         Player.Instance.GoldText.RefreshText();
         _currentGateUnit.GateHealth += (_newGateUnit.GateMaxHealth - _currentGateUnit.GateMaxHealth);
         _currentGateUnit.GateMaxHealth = _newGateUnit.GateMaxHealth;
@@ -181,8 +181,9 @@ public class UnitHandler : MonoBehaviour
         _currentGateUnit.GateHero = _newGateUnit.GateHero;
         Player.Instance.Gate[_currentGateUnit.GateID].SetMaxHealth(_newGateUnit.GateMaxHealth);
         Player.Instance.Gate[_currentGateUnit.GateID].SetHealth(_currentGateUnit.GateHealth);
-        Player.Instance.Gate[_currentGateUnit.GateID].CheckGateHero();
         Player.Instance.Gate[_currentGateUnit.GateID].SpawnCannon();
+        Player.Instance.Gate[_currentGateUnit.GateID].CheckGateHero();
+   
         Player.Instance.SaveData();
         ResetCanvas();
         // Add SFX

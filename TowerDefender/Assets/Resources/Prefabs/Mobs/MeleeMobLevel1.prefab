@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 1718155237883442964}
   - component: {fileID: 6210516818622772082}
   - component: {fileID: -247499256471668972}
+  - component: {fileID: 8078508779234795327}
   m_Layer: 6
   m_Name: MeleeMobLevel1
   m_TagString: Untagged
@@ -105,6 +106,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: daba8c53294c7304bb92cc9068be0f51, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  Health: 0
+  Damage: 0
+  Speed: 0
+  AttackSpeed: 0
+  AttackRange: 0
+  IsMelee: 0
+  IsStunned: 0
+  IsAttacking: 0
   _isMelee: 1
 --- !u!114 &1718155237883442964
 MonoBehaviour:
@@ -184,6 +193,27 @@ MonoBehaviour:
   version: 1
   penalty: 1000
   randomStep: 10
+--- !u!65 &8078508779234795327
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6217868033636054067}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 2, z: 1}
+  m_Center: {x: 0, y: 1, z: 0}
 --- !u!1001 &1457757483922032718
 PrefabInstance:
   m_ObjectHideFlags: 0

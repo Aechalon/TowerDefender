@@ -3,10 +3,19 @@ using UnityEngine;
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
-    public GameObject UnitPanel;
-    public bool PlayerReady;
-    private int _currentLevel = 0;
+    public bool GameOver {  get; private set; }
+  
+    public OnSettingsChanged SettingsChanged;
+    public delegate void OnSettingsChanged();
 
+    public void SetGameOver(bool state)
+    {
+        GameOver = state;
+        GameSceneManager.Instance.FadeOut(true);
+        GameSceneManager.Instance.GameOverPanel.SetActive(true);
+        Player.Instance.SetPlayerOnMenu(state);
+        TogglePlay(!state);
+    }
 
     public void TogglePlay(bool play)
     {
@@ -24,7 +33,10 @@ public class GameManager : MonoBehaviour
         else { Instance = this; }
         #endregion
     }
+    private void Start()
+    {
+        SettingsChanged();
+    }
 
-    
 
 }

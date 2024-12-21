@@ -8,7 +8,7 @@ public class Unit
         public static int BaseSpeedUpgradeCost = 500;
         public static int BaseDamage = 20;
         public static float BaseAttackSpeed = 5f;
-        public static float BaseAttackRange = 5f;
+        public static float BaseAttackRange = 10f;
     }
     public class Cannon
     {

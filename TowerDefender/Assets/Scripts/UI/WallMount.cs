@@ -16,6 +16,8 @@ public class WallMount : MonoBehaviour
                       transform.rotation).GetComponent<Patrol>();
         patrol.targets = transform.GetComponentsInChildren<Transform>();
         yield return new WaitForSeconds(.3f);
+        Player.Instance.RemoveCoin(ArcherUnit.Cost);
+        Player.Instance.GoldText.RefreshText();
         Player.Instance.SetPlayerOnMenu(false);
     }
 }

@@ -13,9 +13,9 @@ public class PlayerController : MonoBehaviour
     [SerializeField]
     private Camera _mainCamera;
     [SerializeField]
-    private float _moveSpeed = 10.0f;
+    private float _panSpeed = 10.0f;
     [SerializeField]
-    private float _scrollSpeed = 5f;
+    private float _zoomSpeed = 5f;
 
     [SerializeField] private Vector2 _depthBound = new Vector2(-8, 1);
     [SerializeField] private Vector2 _widthBound = new Vector2(-4, 3);
@@ -35,7 +35,12 @@ public class PlayerController : MonoBehaviour
         PlayerInput = new InputSystem_Actions();
         PlayerInput.UI.Scroll.performed += context => MouseScrollY = context.ReadValue<float>();
         PlayerInput.UI.Pinch.performed += Scroll;
-    
+        GameManager.Instance.SettingsChanged += OnSettingsChange;
+    }
+    private void OnSettingsChange()
+    {
+        _panSpeed = Player.Instance.PanSpeed;
+        _zoomSpeed = Player.Instance.ZoomSpeed;
     }
 
     private void OnEnable()
@@ -54,7 +59,7 @@ public class PlayerController : MonoBehaviour
         {
             if (EventSystem.current.IsPointerOverGameObject()) return;
             if (Player.Instance.OnMenu) return;
-            if(GameManager.Instance.PlayerReady)
+            if(GameSceneManager.Instance.PlayerReady)
             {
                 TouchStart = GetWorldPosition(GroundZ);
                 return;
@@ -62,13 +67,14 @@ public class PlayerController : MonoBehaviour
             _ray = Camera.main.ScreenPointToRay(PlayerInput.UI.Touch.ReadValue<Vector2>());
             if (Physics.Raycast(_ray, out _hit, 1000, ~_ignoreLayers))
             {
+                 Debug.Log(_hit.collider.name);
                 if (_hit.collider.TryGetComponent(out Gate gate))
                 {
                     unitPanel.SetActive(true);
                     unitPanel.GetComponent<UnitHandler>().StartCanvas(gate);
                 }
-                else if (_hit.collider.TryGetComponent(out WallMount wallMount))
-                    wallMount.SpawnArcherUnit();
+                else if (_hit.collider.TryGetComponent(out WallMount wallMount) && Player.Instance.OwnedGold > ArcherUnit.Cost)
+                        wallMount.SpawnArcherUnit();
                 else
                     TouchStart = GetWorldPosition(GroundZ);
             }
@@ -83,7 +89,7 @@ public class PlayerController : MonoBehaviour
 
 
             Vector3 cameraPosition = _mainCamera.transform.position;
-            Vector3 desiredDirection = Vector3.Lerp(cameraPosition, cameraPosition + direction, _moveSpeed * Time.deltaTime);
+            Vector3 desiredDirection = Vector3.Lerp(cameraPosition, cameraPosition + direction, _panSpeed * Time.deltaTime);
 
             _mainCamera.transform.position = new Vector3(Mathf.Clamp(desiredDirection.x, _widthBound.x, _widthBound.y),
                 desiredDirection.y, Mathf.Clamp(desiredDirection.z, _depthBound.x, _depthBound.y));
@@ -103,12 +109,12 @@ public class PlayerController : MonoBehaviour
     {
         if (mouseScroll == 0) return;
             Vector3 newHeight = Vector3.zero;
-        newHeight.y += _scrollSpeed * -mouseScroll;
+        newHeight.y += _zoomSpeed * -mouseScroll;
         Vector3 desiredHeight = Vector3.Lerp(_mainCamera.transform.position, new Vector3(
             _mainCamera.transform.position.x,
             Mathf.Clamp(newHeight.y + _mainCamera.transform.position.y, _heightBound.x, _heightBound.y),
             _mainCamera.transform.position.z),
-            _scrollSpeed * Time.deltaTime);
+            _zoomSpeed * Time.deltaTime);
         _mainCamera.transform.position = desiredHeight;
     }
 

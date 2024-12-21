@@ -4,34 +4,52 @@ using UnityEngine;
 
 public class ArcherUnit : MonoBehaviour
 {
+    public static int Cost = 20;
     const string ArrowProjectilePath = "Prefabs/Objects/Arrow";
-    public float AttackSpeed {  get; private set; }
+    public float AttackRange {  get; private set; } 
+    public float AttackSpeed { get; private set; }
     public Mob TargetMob;
     public Animator Animator { get; private set; }
     public AIPath AIPath { get; private set; }
+    public bool StopMoving { get; private set; }
     public bool IsAttacking { get; private set; }
 
-    private void Start()
+
+    private void Awake()
     {
         Animator = GetComponentInChildren<Animator>();
         AIPath = GetComponent<AIPath>();
+    }
+    private void Start()
+    {
+       
         AIPath.OnTargetReachedDelegate += EventOnTargetReached;
         AIPath.OnNewTargetPath += EventOnNewDestination;
+
         #region ArcherBuff
-        float attackSpeedBuff = Hero.ArcherHero.AttackSpeedBuff / Unit.Multiplier;
-        float archerUpgrade = Unit.Archer.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.ArcherSpeed) * .1f);
+        float archerSpeedUpgrade = Unit.Archer.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.ArcherSpeed) * .1f);
+        float archerDamageUpgrade = Unit.Archer.BaseDamage * (Player.Instance.GetUnitLevel(UnitLevelType.ArcherDamage) * .1f);
         #endregion
-        AttackSpeed = (Unit.Archer.BaseAttackSpeed - archerUpgrade) + attackSpeedBuff;
+        AttackRange = Unit.Archer.BaseAttackRange;
+        GetComponent<SphereCollider>().radius = AttackRange;
+        AttackSpeed = (Unit.Archer.BaseAttackSpeed - archerSpeedUpgrade);
     }
 
-    private void EventOnTargetReached() => PlayAnimator(AnimationState.Anim.Idle);
-    private void EventOnNewDestination() => PlayAnimator(AnimationState.Anim.Walk);
+    private void EventOnTargetReached()
+    {
+        if (IsAttacking) return;
+        PlayAnimator(AnimationState.Anim.Idle);
+    }
+    private void EventOnNewDestination()
+    {
+        if (IsAttacking) return;
+        PlayAnimator(AnimationState.Anim.Walk);
+    }
 
     public void AnimEventSetMove(bool state) => AIPath.canMove = state;
 
     public void AttackTarget()
     {
-        AIPath.canMove = false;
         if (TargetMob != null)     
             StartCoroutine(IEAttackTarget());
         
@@ -39,10 +57,19 @@ public class ArcherUnit : MonoBehaviour
     }
     private IEnumerator IEAttackTarget()
     {
+        DisableMovement(true);
         IsAttacking = true;
-        while(TargetMob != null || TargetMob.Health > 0)
+        while (TargetMob != null || IsAttacking)
         {
-            if(TargetMob == null) yield break;
+            if (TargetMob.Health <= 0
+                || AttackRange < Vector3.Distance(transform.position, TargetMob.transform.position))
+            {
+                IsAttacking = false;
+                DisableMovement(false);
+                yield break;
+            }
+             
+            PlayAnimator(AnimationState.Anim.AttackA);
             transform.LookAt(TargetMob.transform.position);
             transform.eulerAngles = new Vector3(0, transform.eulerAngles.y, 0);
             Instantiate(Resources.Load<GameObject>(ArrowProjectilePath),
@@ -51,36 +78,34 @@ public class ArcherUnit : MonoBehaviour
             yield return new WaitForSeconds(AttackSpeed);
             yield return new WaitForSeconds(1);
         }
+        IsAttacking = false;
+        DisableMovement(false);
     }
     public void Die()
     {
-        IsAttacking = false;
         GetComponent<Rigidbody>().isKinematic = false;
         PlayAnimator(AnimationState.Anim.Die);
-        AIPath.canMove = false;
+        DisableMovement(true);
+        IsAttacking= false;
         Destroy(gameObject, 2f);
 
     }
+    public void DisableMovement(bool state)
+    { 
+        StopMoving = state;
+        AIPath.canMove = !state;
+        if (IsAttacking) return;
+        PlayAnimator(state ? AnimationState.Anim.Idle : AnimationState.Anim.Walk);
+    }
     public void PlayAnimator(AnimationState.Anim state)
     {
-        if(!IsAttacking)
-        StartCoroutine(IEPlayAnimator(state));
-        else
-        StartCoroutine(IEPlayAnimator(AnimationState.Anim.AttackA));
-    }
-
-    private IEnumerator IEPlayAnimator(AnimationState.Anim state)
-    {
-        yield return new WaitUntil(() => AIPath.canMove);
         Animator.Play(state.ToString());
     }
-
     private void OnTriggerEnter(Collider other)
     {
         if(other.TryGetComponent(out Mob mob))
         {
             TargetMob = mob;
-            PlayAnimator(AnimationState.Anim.AttackA);
             AttackTarget();
         }
     }
@@ -91,9 +116,8 @@ public class ArcherUnit : MonoBehaviour
             if(mob == TargetMob)
             {
                 StopCoroutine(IEAttackTarget());
-                AIPath.canMove = true;
+                DisableMovement(false);
                 IsAttacking = false;
-                PlayAnimator(AnimationState.Anim.Walk);
                 TargetMob = null;
             }    
         }

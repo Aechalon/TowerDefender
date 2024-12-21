@@ -7,9 +7,12 @@ public class UIText : MonoBehaviour
 
     public TextMeshProUGUI TextComponent { get; private set; }
 
-    private void Start()
+    private void Awake()
     {
         TextComponent = GetComponentInChildren<TextMeshProUGUI>();
+    }
+    private void Start()
+    {
         SendTextComponent();
         RefreshText();  
     }

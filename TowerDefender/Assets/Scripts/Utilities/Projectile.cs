@@ -6,6 +6,7 @@ public class Projectile : MonoBehaviour
     private Transform _target;
     private Vector3 _origin;
     public Gate GateOrigin { get; private set; }
+    public float Damage { get; private set; }
     public bool IsArrow;
 
     public void SetTarget(Transform target, Gate gateOrigin)

@@ -12,11 +12,21 @@ public class Player : MonoBehaviour
     public int[] UnitLevel = new int[7];
     public GateUnit[] OwnedGateUnit = new GateUnit[4];
     public GameObject[] GateHero = new GameObject[4];
+
+    public bool SettingsChanged;
+    public int PanSpeed;
+    public int ZoomSpeed;
+    public float BGM, SFX;
+
     [HideInInspector] public Gate[] Gate = new Gate[4];
     [HideInInspector] public UIText WaveText;
     [HideInInspector] public UIText GoldText;
     [HideInInspector] public UIButton WaveButton;
     public bool OnMenu {  get; private set; }
+    private AudioSource _source;
+
+    public void OnSettingsChanged() => _source.volume = SFX;
+   
 
     public void SetPlayerOnMenu(bool onMenu) => OnMenu = onMenu;
 
@@ -37,16 +47,30 @@ public class Player : MonoBehaviour
     private void Awake()
     {
         Instance = this;
+        _source = GetComponent<AudioSource>();
         Gate = new Gate[4];
         GateHero = new GameObject[4];
+        PanSpeed = DefaultGameSettings.DefaultPanSpeed;
+        ZoomSpeed = DefaultGameSettings.DefaultZoomSpeed;
+        BGM = DefaultGameSettings.DefaultBGMVolume;
+        SFX = DefaultGameSettings.DefaultSFXVolume;
+        OwnedGold = DefaultGameSettings.DefaultStartingGold;
         if(!LoadData()) SaveData();
+    }
+    private void Start()
+    {
+        GameManager.Instance.SettingsChanged += OnSettingsChanged;
     }
 
     #region UnitHandler
     public int GetUnitLevel(UnitLevelType type) => UnitLevel[(int)type];
     public void ModifyUnitLevel(UnitLevelType type, int level) => UnitLevel[(int)type] = level;
     public void AddCoin(int coin) => OwnedGold += coin;
-
+    public void RemoveCoin(int coin)
+    {
+        _source.Play();
+        OwnedGold -= coin;
+    }
     public bool PurchaseUnit(int gateID, int unitType, int amount)
     {
         int cost = GetUnitCost(unitType);
@@ -115,6 +139,11 @@ public class Player : MonoBehaviour
         CurrentWave = playerData.CurrentWave;
         OwnedGateUnit = playerData.OwnedGateUnit;
         UnitLevel = playerData.UnitLevel;
+        SettingsChanged = playerData.SettingsChanged;
+        PanSpeed = playerData.PanSpeed;
+        ZoomSpeed = playerData.ZoomSpeed;
+        BGM = playerData.BGM;
+        SFX = playerData.SFX;
         return true;
     }
     public void SaveData()

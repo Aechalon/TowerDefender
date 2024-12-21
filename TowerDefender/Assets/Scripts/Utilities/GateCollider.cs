@@ -10,6 +10,7 @@ public class GateCollider : MonoBehaviour
     {
         if (collision.TryGetComponent(out Mob mob))
         {
+            if(!Owner.TargetPool.Contains(mob)) 
             Owner.TargetPool.Add(mob);
             mob.GetAggro(Owner);
             Owner.StartShoot();

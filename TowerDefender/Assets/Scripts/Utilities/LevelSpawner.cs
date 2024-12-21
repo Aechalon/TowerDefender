@@ -4,50 +4,77 @@ using System.Collections.Generic;
 
 public class LevelSpawner : MonoBehaviour
 {
+    public static int BaseCountdown = 30;
     public static LevelSpawner Instance;
     [SerializeField] private int _currentLevel;
-    [SerializeField] private float _countdown;
+  
     [SerializeField] private GameObject _spawnPoint;
 
     public Wave[] Waves;
     public Level CurrentLevel {  get; private set; }
+    public int  Countdown;
     public int CurrentWaveIndex { get; private set; }
     public int TotalMobs { get; private set; }
     public int TotalWaves { get; private set; }
-    public List<Mob> SpawnedMobs { get; private set; }
-    private bool _readyToCountDown;
+    public int TotalWaveMobs;
     private void Start()
     {     
         Instance = this; 
         CurrentLevel = LevelManager.Instance.GetLevel(_currentLevel);
+        Countdown = BaseCountdown;
+        StartCoroutine(StartWave());
     }
     public void PlayerReady()
-    {
-        _readyToCountDown = true;
-        GameManager.Instance.PlayerReady = true;
-        StartCoroutine(StartWave());
+    {   
+        GameSceneManager.Instance.SetPlayerReady(true);
+        Countdown = 0;
     }
 
     private IEnumerator StartWave()
     {
-        SpawnedMobs = new List<Mob>();
+        TotalMobs = 0;
         foreach (Wave wave in Waves)
             foreach (Mob mob in wave.Mobs)
                 TotalMobs++;
 
-        yield return new WaitForSeconds(_countdown);
-
-        while(TotalWaves < Waves.Length)
+        while (Countdown > 0)
         {
-            StartCoroutine(SpawnWave());
+            Countdown -= 1;
+            if (Countdown < 11)
+                GameSceneManager.Instance.TextCountdown.text = Countdown.ToString();
+            yield return new WaitForSeconds(1);
+
+        }
+        GameStatePanel.Instance.DisplayMessage("Wave Start");
+        while (TotalWaves < Waves.Length)
+        {
+            GameSceneManager.Instance.TextCountdown.text = string.Empty;
+            GameSceneManager.Instance.SetPlayerReady(true);
+    
+            StartCoroutine(SpawnWave());      
             TotalWaves += 1;
-            yield return new WaitForSeconds(CurrentLevel.TimeToNextWave);
+            Player.Instance.CurrentWave = TotalWaves;
+            Player.Instance.WaveText.RefreshText();
+            yield return new WaitUntil(() => LevelManager.Instance.MobsKilled >= TotalWaveMobs ||
+            LevelManager.Instance.MobsDied >= TotalWaveMobs);
+            Countdown = BaseCountdown;
+            GameStatePanel.Instance.DisplayMessage("Preparation");
+            GameSceneManager.Instance.SetPlayerReady(false);
+            while (Countdown > 0)
+            {
+                Countdown -= 1;
+                if (Countdown < 11)
+                    GameSceneManager.Instance.TextCountdown.text = Countdown.ToString();
+                yield return new WaitForSeconds(1);
+            }         
+            GameStatePanel.Instance.DisplayMessage("Next Wave");
         }
         if(LevelManager.Instance.MobsKilled >= TotalMobs)
         {
             LevelManager.Instance.LevelComplete();
-            GameManager.Instance.PlayerReady = false;
-            yield return null;
+            GameSceneManager.Instance.SuccessPanel.SetActive(true);
+            GameSceneManager.Instance.SetPlayerReady(false);
+            yield break;
         }
     }
 
@@ -55,13 +82,16 @@ public class LevelSpawner : MonoBehaviour
     {
         if (CurrentWaveIndex < Waves.Length)
         {
+            TotalWaveMobs = 0;
+            LevelManager.Instance.MobsKilled = 0;
+            LevelManager.Instance.MobsDied = 0;
             for (int i = 0; i < Waves[CurrentWaveIndex].Mobs.Length; i++)
             {
                 Vector3 chaoticOffset = new Vector3(Random.Range(-3, 1), 0, Random.Range(-.7f, .7f));
                 
                 Mob mob = Instantiate(Waves[CurrentWaveIndex].Mobs[i],
                     _spawnPoint.transform.position + chaoticOffset, Quaternion.identity).GetComponent<Mob>();
-                SpawnedMobs.Add(mob);   
+                TotalWaveMobs += 1; 
                 yield return new WaitForSeconds(CurrentLevel.TimeToNextEnemy);
             }
         }

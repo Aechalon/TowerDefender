@@ -6,6 +6,8 @@ public class HealthSystem
     private int _health;
     private int _healthMax;
 
+    public static string HealthBarPrefabPath = "Prefabs/UI/HealthBar";
+
     public HealthSystem(int healthMax) {  _healthMax = healthMax;
         _health = healthMax;
     }
@@ -34,4 +36,7 @@ public class HealthSystem
         _health = (_health > _healthMax) ? _healthMax : _health + heal;
         if (OnHealthChanged != null) OnHealthChanged(this, EventArgs.Empty);
     }
+
+  
 }
+
