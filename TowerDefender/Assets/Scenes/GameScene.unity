@@ -2233,7 +2233,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Save Data
+  m_text: Save
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 285b20f6880ed6e4cbfd86fc1dd27a7e, type: 2}
   m_sharedMaterial: {fileID: -3242248472407098796, guid: 285b20f6880ed6e4cbfd86fc1dd27a7e, type: 2}

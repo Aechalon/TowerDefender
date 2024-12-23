@@ -15,14 +15,16 @@ public class Gate : MonoBehaviour
         new Vector3(8.5f, 10, -1.5f)
     };
 
-    #region Health Variables
-    static Vector3 HealthBarSize= new Vector3(.15f, .1f, .1f);
-    public HealthSystem HealthSystem { get; private set; }
-    static Vector3 HealthbarPositionOffset = new Vector3(0.1f, 1.63f, -.6f);
-    public int Health { get; private set; }
-    public int MaxHealth { get; private set; }
-    private HealthBar _healthBar;
+
+    #region HealthBar Variables
+    public int Health;
+    public int MaxHealth;
+    public BaseHealthBar HealthBar {  get; private set; }
+    static Vector3 HealthBarScale = new Vector3(.15f, .1f, .1f);
+    static Vector3 LargeGateHealthBarPositionOffset = new Vector3(0.1f, 1.63f, -.6f);
+    static Vector3 SmallGateHealthBarPositionOffset = new Vector3(0, 1f, 0f);
     #endregion
+
 
     const string ArrowProjectilePath = "Prefabs/Objects/Arrow";
     const string CannonballProjectilePath = "Prefabs/Objects/CannonBall";
@@ -50,8 +52,23 @@ public class Gate : MonoBehaviour
 
     private void Start()
     {
-        SavedGateData();
+        RetrieveGateData();
         GateSetUp();
+    }
+
+    private void RetrieveGateData()
+    {
+        HealthBar = new BaseHealthBar();
+        HealthBar.Setup(Player.Instance.OwnedGateUnit[GateID].GateHealth,
+              transform.position + (IsLargeGate ? 
+              LargeGateHealthBarPositionOffset : SmallGateHealthBarPositionOffset) , HealthBarScale, null);
+        _gateMeshFilter = GetComponent<MeshFilter>();
+        int gatehealth = Player.Instance.OwnedGateUnit[GateID].GateHealth;
+        Health = gatehealth;
+        MaxHealth = Player.Instance.OwnedGateUnit[GateID].GateMaxHealth;
+        HealthBar.SetHealth(Health);
+        HealthBar.SetMaxHealth(MaxHealth);
+        SwapMesh();
     }
     public void GateSetUp()
     {
@@ -114,53 +131,30 @@ public class Gate : MonoBehaviour
         }
     }
 
-   
-    private void SavedGateData()
-    {
-        SpawnHealthBar();
-        _gateMeshFilter = GetComponent<MeshFilter>();
-        int gatehealth = Player.Instance.OwnedGateUnit[GateID].GateHealth;
-        Health = gatehealth;
-        HealthSystem.SetHealth(gatehealth);
-        SwapMesh();
-    }
-
     #region Health
-    public void SpawnHealthBar()
-    {
-        HealthSystem healthSystem = new HealthSystem(Player.Instance.OwnedGateUnit[GateID].GateMaxHealth);
-        HealthSystem = healthSystem;
-        Health = healthSystem.GetHealth();
-        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(BaseHealthSystem.HealthBarPrefabPath).transform,
-             transform.position +  HealthbarPositionOffset , Quaternion.identity);
-        _healthBar = healthBarTransform.GetComponent<HealthBar>();
-        healthBarTransform.localScale = HealthBarSize;
-        _healthBar.Setup(healthSystem);
-    }
     public void TakeDamage(int damage)
     {
-        HealthSystem.Damage(damage);
-        Health = HealthSystem.GetHealth();
+        HealthBar.TakeDamage(damage);
+        Health = HealthBar.GetHealth();
         Player.Instance.OwnedGateUnit[GateID].GateHealth = Health;
         SwapMesh();
     }
     public void SetMaxHealth(int maxHealth)
     {
         MaxHealth = maxHealth;
-        HealthSystem.SetMaxHealth(maxHealth);
+        HealthBar.SetMaxHealth(maxHealth);
     }
     public void SetHealth(int health)
     {
         Health = health;
-        HealthSystem.SetHealth(health);
+        HealthBar.SetHealth(health);
         SwapMesh();
     }
     public void Die()
     {
         SwitchMeshLargeGate(GateMesh.LargeGateDamageLevel.Length - 1);
         SwitchMeshSmallGate(GateMesh.LargeGateDamageLevel.Length - 1);
-        _healthBar.gameObject.SetActive(false);
-        transform.GetComponent<BoxCollider>().enabled = false;
+        Destroy(HealthBar.gameObject, 2f);
         Destroy(transform.GetComponent<Rigidbody>());
         if (Player.Instance.GateHero[GateID] != null)
         Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().Die();
@@ -180,7 +174,7 @@ public class Gate : MonoBehaviour
             Hero.GateHero.ArcherHero ? (Hero.ArcherHero.AttackSpeedBuff / Unit.Multiplier) : 0);
         float archerUpgrade = Unit.Archer.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.ArcherSpeed) * .1f);
         #endregion
-        while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
+        while (_target.Health > 1 && HealthBar.GetHealth() > 1)
         {
             if (_target == null) yield break;
             Vector3 chaoticOffset = new Vector3(Random.Range(-1, 1), 0, Random.Range(-.4f, .4f));
@@ -196,7 +190,7 @@ public class Gate : MonoBehaviour
     {
         float cannonUpgrade = Unit.Cannon.BaseAttackSpeed * (Player.Instance.GetUnitLevel(UnitLevelType.CannonSpeed) * .1f);
 
-        while (_target.Health > 1 && HealthSystem.GetHealth() > 1)
+        while (_target.Health > 1 && HealthBar.GetHealth() > 1)
         {
             if (_target == null) yield break;
             cannon.SetTarget(_target);

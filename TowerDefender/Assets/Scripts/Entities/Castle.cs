@@ -6,12 +6,9 @@ public class Castle : MonoBehaviour
     public static int BaseMobDamage = 10;
     public static Castle Instance;
     #region Health Variables
-    static Vector3 HealthBarSizeOffset = new Vector3(.1f, .2f, .2f);
-    private HealthBar _healthBar;
-    public HealthSystem HealthSystem { get; private set; }
-    static float HealthBarOffset = 3f;
-    public int Health { get; private set; }
-    public int MaxHealth { get; private set; }
+    static Vector3 HealthBarScale = new Vector3(.1f, .2f, .2f);
+    static Vector3 HealthBarPositionOffset = new Vector3(0, 3, 0);
+    public BaseHealthBar HealthBar {  get; private set; }
 
     #endregion
 
@@ -24,35 +21,26 @@ public class Castle : MonoBehaviour
     #region Health
     public void SpawnHealthBar()
     {
-        HealthSystem healthSystem = new HealthSystem(BaseHealth);
-        HealthSystem = healthSystem;
-        Health = healthSystem.GetHealth();
-        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(BaseHealthSystem.HealthBarPrefabPath).transform,
-            transform.position + new Vector3(0, HealthBarOffset,0), Quaternion.identity);
-        _healthBar = healthBarTransform.GetComponent<HealthBar>();
-        healthBarTransform.localScale = HealthBarSizeOffset;
-        _healthBar.Setup(healthSystem);
+        HealthBar = new BaseHealthBar();
+        HealthBar.Setup(BaseHealth, transform.position + HealthBarPositionOffset, HealthBarScale, null);
     }
     public void TakeDamage(int damage)
     {
-        HealthSystem.Damage(damage);
-        Health = HealthSystem.GetHealth();
-        if (Health < 1) Die();
+        HealthBar.TakeDamage(damage);
+        if (HealthBar.GetHealth() > 0) return;
+        Die();
+        
     }
     public void SetMaxHealth(int maxHealth)
     {
-        MaxHealth = maxHealth;
-        HealthSystem.SetMaxHealth(maxHealth);
+        HealthBar.SetMaxHealth(maxHealth);
     }
     public void SetHealth(int health)
     {
-        Health = health;
-        HealthSystem.SetHealth(health);
+        HealthBar.SetHealth(health);
     }
     public void Die()
     {
-        _healthBar.gameObject.SetActive(false);
-        transform.GetComponent<BoxCollider>().enabled = false;
         GameManager.Instance.SetGameOver(true);
     }
     public void OnCollisionEnter(Collision collision)

@@ -5,9 +5,13 @@ using UnityEngine;
 
 public class Mob : MonoBehaviour
 {
-  
-    static Vector3 HealthBarSizeOffset = new Vector3(.2f, .3f, .2f);
-    static float HealthBarOffset = 1f;
+
+    #region HealthBar Variables
+    public BaseHealthBar HealthBar { get; private set; }
+    static Vector3 HealthBarScale = new Vector3(.2f, .3f, .2f);
+    static Vector3 HealthBarPositionOffset = new Vector3(0, 1, 0);
+    #endregion
+
     [Header("Status")]
     private Rigidbody2D _rigidbody;
     [HideInInspector] public int Health;
@@ -18,9 +22,7 @@ public class Mob : MonoBehaviour
     [HideInInspector] public bool IsMelee;
     [HideInInspector] public bool IsStunned;
     [HideInInspector] public bool IsAttacking;
-    private HealthBar _healthBar;
 
-    public HealthSystem HealthSystem { get; private set; }
     public Gate TargetGate { get; private set; }
     public GateUnit EnemyUnit { get; private set; }
     public bool HasDied { get; private set; }
@@ -48,26 +50,18 @@ public class Mob : MonoBehaviour
     {
         SetupMob();
         _rigidbody = GetComponent<Rigidbody2D>();
-        HealthSystem healthSystem = new HealthSystem(Health);
-        HealthSystem = healthSystem;
-        Health = healthSystem.GetHealth();
-        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(BaseHealthSystem.HealthBarPrefabPath).transform,
-            transform.position + new Vector3(0,HealthBarOffset,0) , Quaternion.identity, transform);
-        _healthBar = healthBarTransform.GetComponent<HealthBar>();
-        healthBarTransform.localScale = HealthBarSizeOffset;
-        _healthBar.Setup(healthSystem);
 
+        HealthBar = new BaseHealthBar();
+        HealthBar.Setup(Health,
+                   transform.position + HealthBarPositionOffset , HealthBarScale, transform);
         _aiPath.maxSpeed = Speed;
         GetComponent<SphereCollider>().radius = AttackRange;
 
         SetDestination(Castle.Instance.transform.position);
     }
 
-    public void PlayAnimator(AnimationState.Anim state)
-    {
-        _animator.Play(state.ToString());
+    public void PlayAnimator(AnimationState.Anim state) => _animator.Play(state.ToString());
 
-    }
 
     public void DisableMovement(bool enable)
     {
@@ -85,11 +79,12 @@ public class Mob : MonoBehaviour
         PlayAnimator(AnimationState.Anim.Walk);
     }
     public void TakeDamage(int damage)
-    { 
-        HealthSystem.Damage(Mathf.RoundToInt(damage));
+    {
+        HealthBar.TakeDamage(damage);
         PlayAnimator(AnimationState.Anim.Hit);
-        Health = HealthSystem.GetHealth();
-        if (Health < 1) Die();
+        Health = HealthBar.GetHealth();
+        if (Health > 0) return;
+        Die();
     }
 
     public void GetAggro(Gate gate)
@@ -107,12 +102,15 @@ public class Mob : MonoBehaviour
         HasDied = true;
 
        DisableMovement(true);
+
        PlayAnimator(AnimationState.Anim.Die);
         LevelManager.Instance.MobsKilled += 1;
         if (TargetGate != null)
             TargetGate.ReleaseFromPool(this);
-        if (_healthBar != null) 
-       Destroy(_healthBar.gameObject);
+        if (HealthBar != null) 
+
+       if(HealthBar.Die())
+       Destroy(HealthBar.gameObject);
        Destroy(gameObject, 2f);
        Destroy(this);
     }
