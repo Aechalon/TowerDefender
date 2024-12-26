@@ -22,6 +22,7 @@ public class LevelSpawner : MonoBehaviour
         Instance = this; 
         CurrentLevel = LevelManager.Instance.GetLevel(_currentLevel);
         Countdown = BaseCountdown;
+        TotalWaves = Player.Instance.CurrentWave;
         StartCoroutine(StartWave());
     }
     public void PlayerReady()
@@ -48,6 +49,8 @@ public class LevelSpawner : MonoBehaviour
         GameStatePanel.Instance.DisplayMessage("Wave Start");
         while (TotalWaves < Waves.Length)
         {
+            GameSceneManager.Instance.OpenHandler(null, false);
+            Player.Instance.SetPlayerOnMenu(false);
             GameSceneManager.Instance.TextCountdown.text = string.Empty;
             GameSceneManager.Instance.SetPlayerReady(true);
     
@@ -59,6 +62,7 @@ public class LevelSpawner : MonoBehaviour
             LevelManager.Instance.MobsDied >= TotalWaveMobs);
             Countdown = BaseCountdown;
             GameStatePanel.Instance.DisplayMessage("Preparation");
+            Player.Instance.SaveData();
             GameSceneManager.Instance.SetPlayerReady(false);
             while (Countdown > 0)
             {

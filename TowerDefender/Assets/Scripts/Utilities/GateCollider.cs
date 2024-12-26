@@ -13,7 +13,7 @@ public class GateCollider : MonoBehaviour
             if(!Owner.TargetPool.Contains(mob)) 
             Owner.TargetPool.Add(mob);
             mob.GetAggro(Owner);
-            Owner.StartShoot();
+            StartCoroutine(Owner.IEStartShoot());
         }
     }
 

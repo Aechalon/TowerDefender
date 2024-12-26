@@ -11,6 +11,7 @@ public class Hero{
     public class BomberHero 
     {
         public static int BaseDamage = 80;
+        public static int BaseCost = 100;
         public static int BaseUpgradeCost = 100;
         public static int BaseLevel = 1;
         public static float BaseSkillDamage = 100;
@@ -24,6 +25,7 @@ public class Hero{
     public class HealerHero 
     {
         public static int BaseDamage = 20;
+        public static int BaseCost = 100;
         public static int BaseUpgradeCost = 100;
         public static int BaseLevel = 1;
         public static float BaseSkillDamage = 5;
@@ -37,6 +39,7 @@ public class Hero{
     public class ArcherHero 
     {
         public static int BaseDamage = 30;
+        public static int BaseCost = 100;
         public static int BaseUpgradeCost = 100;
         public static int BaseLevel = 1;
         public static float BaseSkillDamage = 100;

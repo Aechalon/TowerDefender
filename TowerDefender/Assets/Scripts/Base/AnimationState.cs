@@ -9,6 +9,7 @@ public static class AnimationState
         Hit,
         Die,
         Run,
-        Stunned
+        Stunned,
+        Meditate,
     }
 }

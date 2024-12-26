@@ -205,6 +205,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b3ac8112a81d4c47bab39aa067eeb3f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  HealthBar: {fileID: 0}
+  HealthBarTransform: {fileID: 0}
   Health: 0
   Damage: 0
   Speed: 0
@@ -213,7 +215,7 @@ MonoBehaviour:
   IsMelee: 0
   IsStunned: 0
   IsAttacking: 0
-  _isMelee: 0
+  MeleeMob: 0
 --- !u!1001 &1137784349280742674
 PrefabInstance:
   m_ObjectHideFlags: 0

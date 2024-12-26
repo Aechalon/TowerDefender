@@ -5,23 +5,37 @@ using UnityEngine;
 public class HeroUnit : MonoBehaviour
 {
     public Hero.GateHero HeroType;
-    public Mob TargetMob;
     public Gate Gate { get; private set; }
+    public Mob TargetMob;
     public Animator Animator { get; private set; }
     public AIPath AIPath { get; private set; }
+    public ParticleSystem VFX { get; private set; }
+    public int Retry { get; private set; }
     public float Cooldown {  get; private set; }
-    public int Retry {  get; private set; }
+    public bool CanMove { get; private set; }
+    public bool Dead { get; private set; }
 
     private void Start()
     {
+        VFX = GetComponentInChildren<ParticleSystem>();
         Animator = GetComponentInChildren<Animator>();
         AIPath = GetComponent<AIPath>();
+        VFX.Stop();
         AIPath.OnTargetReachedDelegate += EventOnTargetReached;
         AIPath.OnNewTargetPath += EventOnNewDestination;
         Cooldown = GetBaseCooldown(HeroType) - 7;
         StartCoroutine(WaitForActiveSkill());
         Retry = 3;
     }
+
+    public void SetGate(Gate owner) => Gate = owner;
+    public void PlayAnimator(AnimationState.Anim state) => Animator.Play(state.ToString());
+    public void DisableMovement(bool state)
+    {
+        AIPath.canMove = !state;
+        CanMove = !state;
+    }
+
     private float GetBaseCooldown(Hero.GateHero hero)
     {
         return hero switch
@@ -33,77 +47,81 @@ public class HeroUnit : MonoBehaviour
         };
 
     }
-    private void EventOnTargetReached() => PlayAnimator(AnimationState.Anim.Idle);
-    private void EventOnNewDestination() => PlayAnimator(AnimationState.Anim.Walk);
+    private void EventOnTargetReached()
+    {
+        if(Dead) return;
+        PlayAnimator(Cooldown > 0 ?
+        AnimationState.Anim.Meditate : AnimationState.Anim.Idle);
+    }
 
-    public void SetGate(Gate owner) => Gate = owner;
+    private void EventOnNewDestination()
+    {
+        if (Dead) return;
+        PlayAnimator(Cooldown > 0 ? AnimationState.Anim.Meditate :
+        CanMove ? AnimationState.Anim.Walk : AnimationState.Anim.Idle);
+    }
 
     private IEnumerator WaitForActiveSkill()
     {
-        while(Cooldown > 0)
+        if (Cooldown < 1) yield break;
+        VFX.Play();
+        DisableMovement(true);    
+        while (Cooldown > 0)
         {
-            if(TargetMob != null)
             Cooldown -= 1;
+            if (Cooldown == 0)
+                break;
             yield return new WaitForSeconds(1);
         }
-        Cooldown = GetBaseCooldown(HeroType);
-        ActivateActiveSkill();
-        yield return new WaitForSeconds(1f);
-        AIPath.canMove = true;
-        StartCoroutine(WaitForActiveSkill());
+        DisableMovement(false);
+        VFX.Stop();
+        yield break;
     }
-    public void AnimEventSetMove(bool state) => AIPath.canMove = state;
+  
 
-    public void ActivateActiveSkill()
+    public void ActivateSkill(Mob mob)
     {
-        AIPath.canMove = false;
-        if(TargetMob != null)
-        {
-            transform.LookAt(TargetMob.transform.position, transform.forward);
-            transform.eulerAngles = new Vector3(0, transform.eulerAngles.y, 0);
-            StartCoroutine(IEActivateSkill(HeroType));
-        }
-   
+        StartCoroutine(IEActivateSkill(mob));
+        TargetMob = mob;
 
+    }
+    public IEnumerator IEActivateSkill(Mob mob)
+    {
+        yield return new WaitUntil(() => Cooldown < 1);
+        DisableMovement(false);
+  
+        if (TargetMob == null)
+            yield break;
+        
+        if (mob != null)
+        {
+            transform.LookAt(mob.transform.position);
+            transform.eulerAngles = new Vector3(0, transform.eulerAngles.y, 0);
+            StartCoroutine(IEActivateSkill(HeroType, mob.transform.position));
+        }
+        Cooldown = GetBaseCooldown(HeroType);
         Animator.Play(AnimationState.Anim.AttackA.ToString());
+        StartCoroutine(WaitForActiveSkill());
     }
     public void Die()
     {
+        Dead = true;
         GetComponent<Rigidbody>().isKinematic = false;
         PlayAnimator(AnimationState.Anim.Die);
-        AIPath.canMove = false;
+        DisableMovement(false);
         Destroy(gameObject, 2f);
 
     }
-    public void PlayAnimator(AnimationState.Anim state)
-    {
-        StartCoroutine(IEPlayAnimator(state));
-    }
 
-    private IEnumerator IEPlayAnimator(AnimationState.Anim state)
+    public IEnumerator IEActivateSkill(Hero.GateHero type, Vector3 mobPosition)
     {
-        yield return new WaitUntil(()=> AIPath.canMove);
-        Animator.Play(state.ToString());
-    }
 
-    public IEnumerator IEActivateSkill(Hero.GateHero type)
-    {
-        if(TargetMob == null)
-        {
-            Retry -= 1;
-            if (Retry < 0)
-            {
-                CancelCast();
-                yield break;
-            }
-            yield return new WaitForSeconds(1);
-             StartCoroutine(IEActivateSkill(type));
-        }
-        Vector3 targetPos = TargetMob.transform.position;
+        Vector3 targetPos = mobPosition;
 
         string skillPrefab = HeroSkill.GetHeroSkill(type);
         Debug.Log(skillPrefab);
-        switch(type)
+        yield return new WaitForSeconds(.5f);
+        switch (type)
         {
             case Hero.GateHero.ArcherHero:
                 Mob highestHPMob = null;
@@ -143,11 +161,7 @@ public class HeroUnit : MonoBehaviour
       
 
     }
-    public void CancelCast()
-    {
-        Retry = 3;
-        StopCoroutine(IEActivateSkill(HeroType));
-    }
+
        
 
 }

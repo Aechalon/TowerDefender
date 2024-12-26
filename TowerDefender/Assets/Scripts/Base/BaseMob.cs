@@ -16,7 +16,7 @@ public class BaseMob
         public static int BaseDamage = 30;
         public static float BaseSpeed = 1.2f;
         public static float BaseAttackSpeed = 3;
-        public static float BaseAttackRange = 6;
+        public static float BaseAttackRange = 3;
         public static int BaseGoldDrop = 5;
     }
     public class Tank
@@ -25,7 +25,7 @@ public class BaseMob
         public static int BaseDamage = 5;
         public static float BaseSpeed = .5f;
         public static float BaseAttackSpeed = 1;
-        public static float BaseAttackRange = 3;
+        public static float BaseAttackRange = 1;
         public static int BaseGoldDrop = 10;
     }
 }

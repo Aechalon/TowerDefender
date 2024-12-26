@@ -4,11 +4,12 @@ using UnityEngine;
 public class RangeMob : Mob
 {
     const string ArrowProjectilePath = "Prefabs/Objects/EnemyArrow";
-    [SerializeField] private bool _isMelee;
+
+    [SerializeField] private bool MeleeMob;
 
     public override void SetupMob()
     {
-        IsMelee = _isMelee;
+        IsMelee = MeleeMob;
         Health = BaseMob.Range.BaseHealth;
         Damage = BaseMob.Range.BaseDamage;
         Speed = BaseMob.Range.BaseSpeed;
@@ -24,14 +25,11 @@ public class RangeMob : Mob
     private IEnumerator IEAttackTarget()
     {
         IsAttacking = true;
-        DisableMovement(true);
-      
         while (TargetGate != null)
         {      
             if(TargetGate.Health <= 0)
             {
-                IsAttacking = false;
-                DisableMovement(false); 
+                GetAggro(null);
                 yield break;
             }
             yield return new WaitUntil(() => !IsStunned);
@@ -43,8 +41,7 @@ public class RangeMob : Mob
             yield return new WaitForSeconds(AttackSpeed);
             yield return new WaitForSeconds(1);
         }
-        IsAttacking = false;
-        DisableMovement(false);
+        GetAggro(null);
     }
 
     public override void Die()
@@ -57,18 +54,17 @@ public class RangeMob : Mob
     {
         if (other.gameObject.TryGetComponent(out Gate gate))
         {
-            GetAggro(gate);
+            GetAggro(gate);   
             AttackTarget();
         }
     }
     private void OnTriggerExit(Collider other)
     {
-        if(other.gameObject.TryGetComponent(out Gate gate))
+        if (other.gameObject.TryGetComponent(out Gate gate))
         {
-            IsAttacking = false;
-            DisableMovement(false);
-            GetAggro(null);       
+            GetAggro(null);
         }
     }
+
 
 }

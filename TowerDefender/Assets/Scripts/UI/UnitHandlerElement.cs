@@ -39,6 +39,7 @@ public class UnitHandlerElement : MonoBehaviour
         Toggle,
         Button,
         Panel,
+        Image,
     }
     public enum Content
     {

@@ -115,6 +115,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6d1dce065ae63f84689884563cd95854, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  HealthBar: {fileID: 0}
+  HealthBarTransform: {fileID: 0}
   Health: 0
   Damage: 0
   Speed: 0
@@ -123,7 +125,7 @@ MonoBehaviour:
   IsMelee: 0
   IsStunned: 0
   IsAttacking: 0
-  _isMelee: 1
+  MeleeMob: 1
 --- !u!114 &9051732161179157974
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -255,7 +257,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.5
+  m_Radius: 1
   m_Center: {x: 0, y: 1, z: 0}
 --- !u!65 &7911040082822418019
 BoxCollider:

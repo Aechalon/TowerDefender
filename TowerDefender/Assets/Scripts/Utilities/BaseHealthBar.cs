@@ -1,28 +1,25 @@
 using UnityEngine;
 
-public class BaseHealthBar : MonoBehaviour
+public class BaseHealthBar : MonoBehaviour 
 {
     public HealthSystem HealthSystem { get; private set; }
-    private Transform HealthBarTransform;
+    public Transform HealthBarTransform { get; private set; }
     public int Health { get; private set; }
     public int MaxHealth { get; private set; }
 
-    public BaseHealthBar Setup(int baseHealth, Vector3 position, Vector3 scale, Transform parent)
+    public BaseHealthBar Setup(int baseHealth, Transform healthBarTransform)
     {
         HealthSystem = new HealthSystem(baseHealth);
         Health = HealthSystem.GetHealth();
-        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(BaseHealthSystem.HealthBarPrefabPath).transform,
-            position, Quaternion.identity, parent);
-        HealthBarTransform = healthBarTransform.transform.GetChild(1).transform; ;
-        healthBarTransform.localScale = scale;
+        HealthBarTransform = healthBarTransform.transform.GetChild(1).transform;
         HealthSystem.OnHealthChanged += HealthSystem_OnHealthChanged;
         return this;
     }
 
-
     private void HealthSystem_OnHealthChanged(object sender, System.EventArgs e)
     {
         if (HealthBarTransform == null) return;
+        if (float.IsNaN(HealthSystem.GetHealthPercent())) return;
         HealthBarTransform.localScale = new Vector3(HealthSystem.GetHealthPercent(), 1, 1);
     }
     public void TakeDamage(int damage)

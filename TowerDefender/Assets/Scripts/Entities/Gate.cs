@@ -20,6 +20,7 @@ public class Gate : MonoBehaviour
     public int Health;
     public int MaxHealth;
     public BaseHealthBar HealthBar {  get; private set; }
+    public Transform HealthBarTransform{ get; private set; }
     static Vector3 HealthBarScale = new Vector3(.15f, .1f, .1f);
     static Vector3 LargeGateHealthBarPositionOffset = new Vector3(0.1f, 1.63f, -.6f);
     static Vector3 SmallGateHealthBarPositionOffset = new Vector3(0, 1f, 0f);
@@ -36,6 +37,7 @@ public class Gate : MonoBehaviour
     public int GateID;
     public bool IsLargeGate;
     public bool CheckingPool {  get; private set; } 
+    public HeroUnit HeroUnit { get; private set; }
     public Mob ArcherTargetMob {  get; private set; }
     public Mob CannonTargetMob {  get; private set; }
 
@@ -58,10 +60,15 @@ public class Gate : MonoBehaviour
 
     private void RetrieveGateData()
     {
-        HealthBar = new BaseHealthBar();
-        HealthBar.Setup(Player.Instance.OwnedGateUnit[GateID].GateHealth,
-              transform.position + (IsLargeGate ? 
-              LargeGateHealthBarPositionOffset : SmallGateHealthBarPositionOffset) , HealthBarScale, null);
+        Transform healthBarTransform = Instantiate(Resources.Load<GameObject>(HealthSystem.HealthBarPrefabPath),
+        transform.position +
+        (IsLargeGate ? LargeGateHealthBarPositionOffset : SmallGateHealthBarPositionOffset), Quaternion.identity, null).transform;
+        healthBarTransform.localScale = HealthBarScale;
+        HealthBarTransform = healthBarTransform;
+        HealthBar = healthBarTransform.GetComponent<BaseHealthBar>().Setup(Player.Instance.OwnedGateUnit[GateID].GateHealth,
+            HealthBarTransform);
+
+
         _gateMeshFilter = GetComponent<MeshFilter>();
         int gatehealth = Player.Instance.OwnedGateUnit[GateID].GateHealth;
         Health = gatehealth;
@@ -105,15 +112,20 @@ public class Gate : MonoBehaviour
     {
         if (Health <= 0) return null;
         if (Player.Instance.OwnedGateUnit[GateID].GateHero == Hero.GateHero.Empty) return null;
+
         if (Player.Instance.GateHero[GateID] != null && 
             Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().HeroType == 
-            Player.Instance.OwnedGateUnit[GateID].GateHero) return Player.Instance.GateHero[GateID];
+            Player.Instance.OwnedGateUnit[GateID].GateHero) 
+            return Player.Instance.GateHero[GateID];
+
         GameObject gateHero = Instantiate(Resources.Load<GameObject>(
         HeroPrefabPath + Player.Instance.OwnedGateUnit[GateID].GateHero),
-        transform.GetChild(2).position, Quaternion.identity);
+        transform.GetChild(2).position + new Vector3(0,.2f,0), Quaternion.identity);
+        HeroUnit = gateHero.GetComponent<HeroUnit>();
         for (int i = 0; i < transform.childCount - (2 + Player.Instance.OwnedGateUnit[GateID].Cannons); i++)
             gateHero.GetComponent<Patrol>().targets[i] = transform.GetChild(i);
         gateHero.GetComponent<HeroUnit>().SetGate(this);
+
         return Player.Instance.GateHero[GateID] = gateHero;
     }
 
@@ -154,10 +166,13 @@ public class Gate : MonoBehaviour
     {
         SwitchMeshLargeGate(GateMesh.LargeGateDamageLevel.Length - 1);
         SwitchMeshSmallGate(GateMesh.LargeGateDamageLevel.Length - 1);
-        Destroy(HealthBar.gameObject, 2f);
+        if(HealthBar != null)
+        Destroy(HealthBarTransform.gameObject, 2f);
+        Debug.Log("destroyed");
         Destroy(transform.GetComponent<Rigidbody>());
         if (Player.Instance.GateHero[GateID] != null)
         Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().Die();
+        Destroy(this);
     }
     #endregion
 
@@ -243,29 +258,38 @@ public class Gate : MonoBehaviour
         int i = Random.Range(0, TargetPool.Count);
         if (TargetPool[i] != null)
             return TargetPool[i];
-        return PickTargetFromPool();
+        return null;
     }
 
-    public void StartShoot()
+    public IEnumerator IEStartShoot()
     {
-        if (ArcherTargetMob == null)
+        while(TargetPool.Count > 0)
         {
-            for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Archers; i++)
+            if (ArcherTargetMob == null)
             {
-                ArcherTargetMob = PickTargetFromPool();
-                StartCoroutine(ArcherShoot(ArcherTargetMob));
+                for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Archers; i++)
+                {
+                    ArcherTargetMob = PickTargetFromPool();
+                    StartCoroutine(ArcherShoot(ArcherTargetMob));
+                }
             }
+            if (CannonTargetMob == null)
+            {
+                CannonTargetMob = PickTargetFromPool();
+                for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Cannons; i++)
+                    StartCoroutine(CannonShoot(CannonTargetMob, Player.Instance.Gate[GateID].Cannon[i]));
+            }
+            if (HeroUnit != null && HeroUnit.TargetMob == null )
+            {
+                Mob mob = PickTargetFromPool();
+                HeroUnit.TargetMob = mob;
+                HeroUnit.ActivateSkill(mob);
+            }
+            yield return new WaitForEndOfFrame();
         }
-        if (CannonTargetMob == null)
-        {
-            CannonTargetMob = PickTargetFromPool();
-            for (int i = 0; i < Player.Instance.OwnedGateUnit[GateID].Cannons; i++)
-                StartCoroutine(CannonShoot(CannonTargetMob, Player.Instance.Gate[GateID].Cannon[i]));
-        }
-        if (Player.Instance.GateHero[GateID] != null)
-            Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().TargetMob = PickTargetFromPool();
 
-        if (CheckingPool) return;
+
+        if (CheckingPool) yield break;
         CheckingPool = true;
         StartCoroutine(TargetPoolCheck());
     }
@@ -277,7 +301,7 @@ public class Gate : MonoBehaviour
                 if (TargetPool[i] == null)
                     TargetPool.RemoveAt(i);
                 else
-                    StartShoot();
+                    StartCoroutine(IEStartShoot());
 
             yield return new WaitForSeconds(3);
         }

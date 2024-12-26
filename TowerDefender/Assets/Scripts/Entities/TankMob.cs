@@ -3,11 +3,11 @@ using UnityEngine;
 
 public class TankMob : Mob
 {
-    [SerializeField] private bool _isMelee;
+    [SerializeField] private bool MeleeMob;
 
     public override void SetupMob()
     {
-        IsMelee = _isMelee;
+        IsMelee = MeleeMob;
         Health = BaseMob.Tank.BaseHealth;
         Damage = BaseMob.Tank.BaseDamage;
         Speed = BaseMob.Tank.BaseSpeed;
@@ -27,11 +27,7 @@ public class TankMob : Mob
             yield return new WaitForSeconds(AttackSpeed);
 
         }
-        if (TargetGate.Health <= 0)
-        {
-            DisableMovement(false);
-            yield return null;
-        }
+        GetAggro(null);
 
     }
     public override void Die()

@@ -11,6 +11,10 @@ public class SkillHomingProjectile : MonoBehaviour
         _target = target;
         LifeSpan(5);
     }
+    private void LateUpdate()
+    {
+        transform.LookAt(_target);
+    }
 
     public void Launch(Vector3 origin)
     {

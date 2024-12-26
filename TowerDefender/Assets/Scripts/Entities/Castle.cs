@@ -21,8 +21,11 @@ public class Castle : MonoBehaviour
     #region Health
     public void SpawnHealthBar()
     {
-        HealthBar = new BaseHealthBar();
-        HealthBar.Setup(BaseHealth, transform.position + HealthBarPositionOffset, HealthBarScale, null);
+        Transform HealthBarTransform = Instantiate(Resources.Load<GameObject>(HealthSystem.HealthBarPrefabPath),
+        transform.position + HealthBarPositionOffset, Quaternion.identity, null).transform;
+        HealthBarTransform.localScale = HealthBarScale;
+        HealthBar = HealthBarTransform.GetComponent<BaseHealthBar>().Setup(BaseHealth,
+        HealthBarTransform);
     }
     public void TakeDamage(int damage)
     {

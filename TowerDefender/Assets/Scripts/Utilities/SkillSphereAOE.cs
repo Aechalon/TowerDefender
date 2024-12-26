@@ -24,7 +24,7 @@ public class SkillSphereAOE : MonoBehaviour
             case HeroSkill.SkillName.Sleep:
                 foreach (Mob mob in mobs)
                   if(mob != null)
-                        mob.Stunned(Hero.HealerHero.BaseSkillDamage);
+                        mob.Stun(Hero.HealerHero.BaseSkillDamage);
                   
                 break;
         }

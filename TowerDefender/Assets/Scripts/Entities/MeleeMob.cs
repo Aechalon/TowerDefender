@@ -3,11 +3,11 @@ using UnityEngine;
 
 public class MeleeMob : Mob
 {
-    [SerializeField] private bool _isMelee;
+    [SerializeField] private bool Melee;
 
     public override void SetupMob()
     {
-        IsMelee = _isMelee;
+        IsMelee = Melee;
         Health = BaseMob.Melee.BaseHealth;
         Damage = BaseMob.Melee.BaseDamage;
         Speed = BaseMob.Melee.BaseSpeed;
@@ -17,9 +17,13 @@ public class MeleeMob : Mob
 
     private IEnumerator AttackTarget()
     {
-        DisableMovement(true);
-        while (TargetGate.Health > 0)
+        while (TargetGate != null)
         {
+            if (TargetGate.Health <= 0)
+            {
+                GetAggro(null);
+                yield break;
+            }
             yield return new WaitUntil(() => !IsStunned);
             int attackType = Random.Range(0, 4);
             PlayAnimator(attackType < 2 ? AnimationState.Anim.AttackA : AnimationState.Anim.AttackB);
@@ -27,12 +31,7 @@ public class MeleeMob : Mob
             yield return new WaitForSeconds(AttackSpeed);
 
         }
-        if(TargetGate.Health <= 0)
-        {
-            DisableMovement(false);
-            yield return null;
-        }
-
+        GetAggro(null);
     }
     public override void Die()
     {
@@ -50,7 +49,12 @@ public class MeleeMob : Mob
         }
 
     }
-
-
+    private void OnCollisionExit(Collision collision)
+    {
+        if (collision.gameObject.TryGetComponent(out Gate gate))
+        {
+            GetAggro(null);
+        }
+    }
 
 }

@@ -7,7 +7,6 @@ public class PlayerController : MonoBehaviour
     [Header("Variables")]
     private Ray _ray;
     private RaycastHit _hit;
-    public GameObject unitPanel;
 
     [Header("Settings")]
     [SerializeField]
@@ -69,12 +68,9 @@ public class PlayerController : MonoBehaviour
             {
                  Debug.Log(_hit.collider.name);
                 if (_hit.collider.TryGetComponent(out Gate gate))
-                {
-                    unitPanel.SetActive(true);
-                    unitPanel.GetComponent<UnitHandler>().StartCanvas(gate);
-                }
+                    GameSceneManager.Instance.OpenHandler(gate, true);
                 else if (_hit.collider.TryGetComponent(out WallMount wallMount) && Player.Instance.OwnedGold > ArcherUnit.Cost)
-                        wallMount.SpawnArcherUnit();
+                    wallMount.SpawnArcherUnit();
                 else
                     TouchStart = GetWorldPosition(GroundZ);
             }

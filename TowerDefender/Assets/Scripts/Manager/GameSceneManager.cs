@@ -8,6 +8,7 @@ public class GameSceneManager : MonoBehaviour
 {
     public GameObject TransitionFadeIn;
     public GameObject TransitionFadeOut;
+    public GameObject UnitPanel;
     public GameObject GameOverPanel;
     public GameObject SuccessPanel;
     public Button ButtonReady;
@@ -19,8 +20,9 @@ public class GameSceneManager : MonoBehaviour
     public void LoadScene(int sceneNumber) => SceneManager.LoadScene(sceneNumber);
     public void FadeOut(bool state) => TransitionFadeOut.SetActive(state);
     public void FadeIn(bool state) => TransitionFadeIn.SetActive(state);
-
+    public UnitHandler UnitHandler { get; private set; }
     private AudioSource _bgm;
+   
     public void Awake()
     {
         Instance = this;
@@ -45,7 +47,15 @@ public class GameSceneManager : MonoBehaviour
             _bgm.Play();
         else
             _bgm.Stop();
-        
+    }
+    public void OpenHandler(Gate gate, bool state)
+    {
+
+        UnitPanel.SetActive(state); 
+        if (!state) return;
+        if (UnitHandler == null) 
+        UnitHandler = UnitPanel.GetComponent<UnitHandler>();
+        UnitHandler.StartCanvas(gate);
     }
     public void OnSettingsChanged()
     {
