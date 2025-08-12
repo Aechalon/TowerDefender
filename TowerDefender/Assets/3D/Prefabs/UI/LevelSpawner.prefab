@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &948998978507190333
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4152357620642792036}
+  - component: {fileID: 3394060326181630692}
+  - component: {fileID: 6976050016352262424}
+  - component: {fileID: 545565524415460528}
+  m_Layer: 0
+  m_Name: LevelSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4152357620642792036
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948998978507190333}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 30}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3394060326181630692
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948998978507190333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3061ff932c85350449a81f97ac5d17cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _xRandomOffset: {x: -3, y: 3}
+  _zRandomOffset: {x: 3, y: 0}
+  _spawnPoint: {fileID: 948998978507190333}
+  Countdown: 0
+  TotalWaveMobs: 0
+  StopWave: 0
+--- !u!114 &6976050016352262424
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948998978507190333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7a945e03a86e46419b203c428ba2f94, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  mobPrefabs:
+  - {fileID: 1618462458591949819, guid: b15c79d843392134fa26b01b68eee049, type: 3}
+  - {fileID: 5064031835248715414, guid: e3a8fc0f388350b4592de1d8e0aadee2, type: 3}
+  - {fileID: 2144035723445911143, guid: b94e831da0b64f24eb0abc7e7bf4b0cb, type: 3}
+  - {fileID: 1374660922297335682, guid: efbf9216c16403d4fb1badfbfd063fe8, type: 3}
+  - {fileID: 3793705375774456085, guid: 5d37953a068d33143b657c788376c673, type: 3}
+  baseMobCount: 20
+  mobIncreasePerWave: 4.5
+  difficultyScaling: 0.1
+--- !u!114 &545565524415460528
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948998978507190333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f60c876f9867e2438943c5aaeb83ac7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
