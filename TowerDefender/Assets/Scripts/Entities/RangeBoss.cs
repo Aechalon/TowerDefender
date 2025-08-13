@@ -8,6 +8,42 @@ public class RangeBoss : Boss
 
     public void SetSkillProjectile(SkillFrozenArrow skill) => SkillProjectile = skill;
     
+    public override IEnumerator IEAttackTarget(Gate gate)
+    {
+        Stats.IsAttacking = true;
+        EnemyUnit = Player.Instance.PlayerUnit[gate.GateID];
+        SetTargetGate(gate);
+
+        StartCoroutine(IETargetChecker(gate.transform, 1f));
+
+        WaitForSeconds attackDelay = new WaitForSeconds(Stats.AttackSpeed);
+        transform.LookAt(TargetGate.transform.position);
+        while (Stats.IsAttacking && TargetGate != null
+            && !Stats.HasDied)
+        {
+            if (VFXAttack != null)
+                VFXAttack.Play();
+
+            PlayAnimator(CharacterAnimationState.Anim.Reload);
+            yield return attackDelay;
+
+            bool immobilized = Stats.IsStunned
+                || !Stats.IsWithinRange || Stats.IsBlind;
+            if (immobilized) continue;
+
+            if (TargetGate.HealthBar == null)
+                break;
+            yield return new WaitUntil(() => !Stats.Attacked);
+            Stats.Attacked = true;
+            Attack(Stats.IsWithinRange);
+            if (VFXAttack != null)
+                VFXAttack.Stop();
+            yield return new WaitForSeconds(Stats.AttackSpeed / 2);
+        }
+
+        ContinueDestination();
+    }
+    
     public async Task SpawnDefaultArrow()
     {
         Vector3 projectileOrigin = transform.position + AttackOffset;
@@ -18,16 +54,17 @@ public class RangeBoss : Boss
 
     public virtual void Shoot()
     {
-        if (TargetGate == null) return;
+        if (TargetGate == null || !gameObject.activeInHierarchy) return;
         PlayAnimator(CharacterAnimationState.Anim.AttackA);
         Vector3 projectileOrigin = transform.position + AttackOffset;
         AttackType = Mathf.RoundToInt(Random.Range(0, AttackTypeRange.z));
         if (Projectile == null)
         {
             _ = SpawnDefaultArrow();
+            return; // Exit early if Projectile is null, it will be set up in the next call
         }
         EnemyProjectile Arrow = Projectile;
-        if (AttackType < AttackTypeRange.x)
+        if (AttackType < AttackTypeRange.x && SkillProjectile != null)
         {
             Entity frozenArrowStats = new Entity()
             {
@@ -48,9 +85,33 @@ public class RangeBoss : Boss
 
     public override IEnumerator IECastSpell(float delay)
     {
+        if (VFXPassive == null || !gameObject.activeInHierarchy) yield break;
+        
         VFXPassive.Play();
         yield return new WaitForSeconds(delay);
         VFXPassive.Stop();
+    }
+
+    public override IEnumerator IETaunt()
+    {
+        if (PassiveCol == null || !gameObject.activeInHierarchy) yield break;
+        
+        PassiveCol.gameObject.SetActive(true);
+        DisableMovement(true);
+        if (PassiveCol.SFX != null)
+            PassiveCol.SFX.Play();
+        
+        PlayAnimator(CharacterAnimationState.Anim.Taunt);
+        
+        // Wait for taunt duration based on boss stats
+        yield return new WaitForSeconds(Stats.PassiveDuration);
+        
+        DisableMovement(false);
+        PassiveCol.gameObject.SetActive(false);
+        
+        // Reset the taunt flag after taunt completes
+        Stats.OnTaunt = false;
+        // Don't restart IEPerformTaunt here to avoid recursive loop
     }
 
     public override void Attack(bool withinRange)

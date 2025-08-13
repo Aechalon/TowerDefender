@@ -30,7 +30,7 @@ Transform:
   m_GameObject: {fileID: 311546413185282898}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.31, y: 0.058122993, z: 12.777}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0.4, y: 0.4, z: 0.4}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -84,10 +84,6 @@ MonoBehaviour:
     MovementStopped: 0
   AttackOffset: {x: 0, y: 0, z: 0}
   TargetOffset: {x: 0, y: 0, z: 0}
-  Collider: {fileID: 0}
-  VFXAttack: {fileID: 0}
-  VFXBuff: {fileID: 0}
-  VFXStun: {fileID: 0}
   AttackType: 0
   AttackTypeRange: {x: 6, y: 8, z: 10}
 --- !u!114 &4603208200817993888
@@ -197,7 +193,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3451704882205197120, guid: 98736803bbee928418682c7d6d446ffa, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.022571981
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3451704882205197120, guid: 98736803bbee928418682c7d6d446ffa, type: 3}
       propertyPath: m_LocalPosition.y
@@ -205,7 +201,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3451704882205197120, guid: 98736803bbee928418682c7d6d446ffa, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.10956526
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3451704882205197120, guid: 98736803bbee928418682c7d6d446ffa, type: 3}
       propertyPath: m_LocalRotation.w

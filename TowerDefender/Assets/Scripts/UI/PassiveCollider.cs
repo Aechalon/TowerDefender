@@ -16,7 +16,7 @@ public class PassiveCollider : MonoBehaviour
     private async void Start()
     {
         AudioManager.Instance.AddSFX(SFX);
-        if (SFXPath == null) return;
+        if (SFXPath == string.Empty) return;
         SFX.clip = await AssetLoader.Instance.Load<AudioClip>(SFXPath);
         SphereCollider.radius = MaxRadius;
     }

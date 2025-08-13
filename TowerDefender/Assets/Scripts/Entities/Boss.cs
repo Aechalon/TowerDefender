@@ -17,20 +17,33 @@ public class Boss : Mob
     protected SkillSphereAOE AOESkill;
 
     public virtual void DealDamage() { }
-    public virtual void SetPassive() { }
+    public virtual void SetPassive() 
+    { 
+        if (PassiveCol == null) return;
+    }
+
+    public override void SetupMob()
+    {
+        _ = SetupBossAsync();
+    }
+
+    public virtual async Task SetupBossAsync()
+    {
+        await SpawnPassive();
+        SetPassive();
+        base.SetupMob();
+    }
 
     public virtual void SetupBoss()
     {
-        _ = SpawnPassive();
-        SetPassive();
-        base.SetupMob();
-        
+        _ = SetupBossAsync();
+   
     }
 
 
     public override void PerformTaunt()
     {
-        if (Stats.OnTaunt) return;
+        if (Stats.OnTaunt || !gameObject.activeInHierarchy) return;
         base.PerformTaunt();
 
         if (TauntCoroutine != null)
@@ -42,54 +55,61 @@ public class Boss : Mob
 
     public async Task SpawnPassive()
     {
-        PassiveCol = (await AssetLoader.Instance.Spawn(GameResourcePath.ArcherGateUnitPPath, transform.position, transform.rotation))
+        PassiveCol = (await AssetLoader.Instance.Spawn(GameResourcePath.PassiveColliderPPath, transform.position, transform.rotation, transform))
             .GetComponent<PassiveCollider>();
-        PassiveCol.gameObject.SetActive(false);
-
-        if (PassiveTauntCoroutine != null)
+        float r = Stats.PassiveRange;
+        PassiveCol.transform.localScale = new Vector3(r, r, r); 
+            
+        if (PassiveCol != null)
         {
-            StopCoroutine(PassiveTauntCoroutine);
+            PassiveCol.gameObject.SetActive(false);
+
+            if (PassiveTauntCoroutine != null)
+            {
+                StopCoroutine(PassiveTauntCoroutine);
+            }
+            
+            // Only start the coroutine if the GameObject is active
+            if (gameObject.activeInHierarchy)
+            {
+                PassiveTauntCoroutine = StartCoroutine(IEPerformTaunt());
+            }
         }
-        PassiveTauntCoroutine = StartCoroutine(IEPerformTaunt());
     }
 
     public IEnumerator IEPerformTaunt()
     {
-        try
+        if (Stats == null || !gameObject.activeInHierarchy) yield break;
+        
+        while (!Stats.HasDied && gameObject.activeInHierarchy)
         {
-            float time = BossMob.Knight.PassiveRate;
-            while (time > 0 && !Stats.HasDied)
+            float time = Stats.PassiveRate;
+            while (time > 0 && !Stats.HasDied && gameObject.activeInHierarchy)
             {
                 time -= Time.deltaTime;
                 yield return null;
             }
 
-            if (!Stats.HasDied)
+            if (!Stats.HasDied && gameObject.activeInHierarchy)
             {
                 PerformTaunt();
             }
         }
-        finally
-        {
-            PassiveTauntCoroutine = null;
-        }
+        
+        // Only set to null when the boss dies or becomes inactive
+        PassiveTauntCoroutine = null;
     }
 
     public virtual IEnumerator IETaunt()
     {
-        try
-        {
-            // Implement in derived classes
-            yield break;
-        }
-        finally
-        {
-            TauntCoroutine = null;
-        }
+        // Implement in derived classes
+        yield break;
     }
 
     public void CastSpell(float delay)
     {
+        if (!gameObject.activeInHierarchy) return;
+        
         if (SpellCoroutine != null)
         {
             StopCoroutine(SpellCoroutine);
@@ -99,19 +119,16 @@ public class Boss : Mob
 
     public virtual IEnumerator IECastSpell(float delay)
     {
-        try
-        {
-            // Implement in derived classes
-            yield break;
-        }
-        finally
-        {
-            SpellCoroutine = null;
-        }
+        if (!gameObject.activeInHierarchy) yield break;
+        
+        // Implement in derived classes
+        yield break;
     }
 
     public void Attack(float delay)
     {
+        if (!gameObject.activeInHierarchy) return;
+        
         if (AttackCoroutine != null)
         {
             StopCoroutine(AttackCoroutine);
@@ -121,15 +138,10 @@ public class Boss : Mob
 
     protected virtual IEnumerator IEAttack(float delay)
     {
-        try
-        {
-            // Implement in derived classes
-            yield break;
-        }
-        finally
-        {
-            AttackCoroutine = null;
-        }
+        if (!gameObject.activeInHierarchy) yield break;
+        
+        // Implement in derived classes
+        yield break;
     }
 
     public override void Die()
