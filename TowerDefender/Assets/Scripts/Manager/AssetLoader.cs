@@ -62,10 +62,15 @@ public class AssetLoader : MonoBehaviour
         
         await handle.Task;
 
+        if (handle.Status != AsyncOperationStatus.Succeeded)
+        {
+            Debug.LogError($"AssetLoader.Spawn failed for '{path}': {handle.OperationException}");
+            return null;
+        }
+
         GameObject result = handle.Result;
         _handleCache[result] = handle;
         return result;
-        return null;
     }
 
     public async Task<GameObject> SpawnAsync(string path, Vector3? position = null, Quaternion? rotation = null, Transform parent = null)

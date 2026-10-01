@@ -56,8 +56,20 @@ public class GameClientSDK : MonoBehaviour
     }
     public void LoadGameRecords(string recordsData)
     {
-        var wrapper = JsonUtility.FromJson<GameRecordData>(recordsData);
-     
+        // No records available: keep default world data so the first level stays playable
+        if (string.IsNullOrEmpty(recordsData) || LevelManager.Instance == null) return;
+
+        GameRecordData wrapper;
+        try
+        {
+            wrapper = JsonUtility.FromJson<GameRecordData>(recordsData);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"Invalid game records data, starting fresh: {e.Message}");
+            return;
+        }
+
         if (wrapper == null || wrapper.items == null || wrapper.items.Length < 1) return;
 
         // Create array matching the Level array size
@@ -84,25 +96,40 @@ public class GameClientSDK : MonoBehaviour
         // Update with actual data
         foreach (var item in wrapper.items)
         {
-            var gameStageData = JsonUtility.FromJson<GameStageData>(item.gameData);
-            int stageIndex = gameStageData?.currentStage?.index ?? 0;
+            if (item == null) continue;
 
-            int levelIndex = Convert.ToInt32(item.level) - 1; // Convert to 0-based index
+            int stageIndex = 0;
+            if (!string.IsNullOrEmpty(item.gameData))
+            {
+                try
+                {
+                    var gameStageData = JsonUtility.FromJson<GameStageData>(item.gameData);
+                    stageIndex = gameStageData?.currentStage?.index ?? 0;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"Invalid stage data for level {item.level}: {e.Message}");
+                }
+            }
+
+            if (!int.TryParse(item.level, out int level) || !int.TryParse(item.grade, out int grade))
+                continue;
+
+            int levelIndex = level - 1; // Convert to 0-based index
             if (levelIndex >= 0 && levelIndex < worldRecords.Length)
             {
                 worldRecords[levelIndex].WorldData[0] = new Data
                 {
                     Map = stageIndex,
-                    Grade = Convert.ToInt32(item.grade),
+                    Grade = grade,
                     Level = levelIndex + 1, // Store actual level number (1-based)
-                    Score = Convert.ToInt32(item.score)
+                    Score = item.score
                 };
             }
         }
 
         //  Debug.Log($"Setting World Data with {worldRecords.Length} records");
-        if (LevelManager.Instance != null)
-            LevelManager.Instance.SetWorldData(worldRecords);
+        LevelManager.Instance.SetWorldData(worldRecords);
     }
     public void StartGame(int i)
     {
