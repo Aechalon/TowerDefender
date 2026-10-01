@@ -45,6 +45,10 @@ public class GameManager : MonoBehaviour
     #region Scene Management 
     public void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        // GameManager persists across scenes, so clear the previous run's game over state
+        // otherwise LevelSpawner exits its wave loop immediately and nothing spawns
+        GameOver = false;
+
         // Release all assets from previous scene
         AssetLoader.Instance.ReleaseAllAssets();
         

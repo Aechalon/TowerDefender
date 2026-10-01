@@ -14,7 +14,6 @@ GameObject:
   - component: {fileID: 4721689830155993511}
   - component: {fileID: 6509863465228202620}
   - component: {fileID: 3764045055395757402}
-  - component: {fileID: 8430320777194097702}
   m_Layer: 13
   m_Name: ArcherUnit
   m_TagString: Untagged
@@ -82,11 +81,6 @@ MonoBehaviour:
     HasDied: 0
     MovementStopped: 0
   TargetPool: []
-  SFX: {fileID: 0}
-  VFX: {fileID: 0}
-  AILerp: {fileID: 0}
-  Patrol: {fileID: 0}
-  Animator: {fileID: 0}
 --- !u!114 &462397708640583477
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -180,33 +174,6 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.5
   m_Center: {x: 0, y: 1, z: 0}
---- !u!54 &8430320777194097702
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1317512587995505798}
-  serializedVersion: 4
-  m_Mass: 1
-  m_Drag: 0
-  m_AngularDrag: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 1
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
 --- !u!1001 &3204238426262323840
 PrefabInstance:
   m_ObjectHideFlags: 0

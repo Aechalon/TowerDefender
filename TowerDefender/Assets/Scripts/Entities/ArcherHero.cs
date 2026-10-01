@@ -109,7 +109,7 @@ public class ArcherHero : HeroUnit
                     Projectiles[i].LifeSpan(6);
                 }
                 
-                await Task.Delay(200); // 0.2 seconds delay
+                await Awaitable.WaitForSecondsAsync(.2f); // 0.2 seconds delay (Task.Delay doesn't work on Web)
             }
         }
         catch (System.Exception e)

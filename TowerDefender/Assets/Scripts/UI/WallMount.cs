@@ -34,14 +34,28 @@ public class WallMount : MonoBehaviour
             transform.rotation).GetComponent<ArcherUnit>().SetPatrolPoint(patrolPoint);
         }
     }
-    public void SpawnUnit(int type)
+    public async void SpawnUnit(int type)
     {
-        _ = SpawnArcherUnit(type);
+        // Awaited inside try/catch so spawn errors are logged instead of silently dropped
+        try
+        {
+            await SpawnArcherUnit(type);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogException(e);
+        }
     }
     private async Task SpawnArcherUnit(int type)
     {
         Player.Instance.SetPlayerOnMenu(true);
- 
+
+        // Pay and record the mount before any await, so the gold is deducted immediately
+        // (and repeated clicks can't buy multiple units with the same gold)
+        GateUnit.AddWallMount(ID, type);
+        Player.Instance.RemoveGold(Unit.Archer.BaseCost);
+        UIHandler.Instance.GetText(UIContent.Content.Gold).RefreshText();
+
         switch (type)
         {
             case 0:
@@ -59,10 +73,8 @@ public class WallMount : MonoBehaviour
             case 3:
                 break;
         }
-        await Task.Delay(2000);
-        GateUnit.AddWallMount(ID, type);
-        Player.Instance.RemoveGold(Unit.Archer.BaseCost);
-        UIHandler.Instance.GetText(UIContent.Content.Gold).RefreshText();
+        // Awaitable is driven by Unity's player loop, unlike Task.Delay which needs a timer thread (not available on Web)
+        await Awaitable.WaitForSecondsAsync(2f);
         Player.Instance.SetPlayerOnMenu(false);
     }
 
