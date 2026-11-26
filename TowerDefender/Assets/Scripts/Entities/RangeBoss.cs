@@ -14,9 +14,10 @@ public class RangeBoss : Boss
         EnemyUnit = Player.Instance.PlayerUnit[gate.GateID];
         SetTargetGate(gate);
 
-        StartCoroutine(IETargetChecker(gate.transform, 1f));
+        StartTargetChecker(gate.transform, 1f);
 
         WaitForSeconds attackDelay = new WaitForSeconds(Stats.AttackSpeed);
+        WaitForSeconds attackRecovery = new WaitForSeconds(Stats.AttackSpeed / 2);
         transform.LookAt(TargetGate.transform.position);
         while (Stats.IsAttacking && TargetGate != null
             && !Stats.HasDied)
@@ -33,12 +34,12 @@ public class RangeBoss : Boss
 
             if (TargetGate.HealthBar == null)
                 break;
-            yield return new WaitUntil(() => !Stats.Attacked);
+            yield return WaitForAttackReset;
             Stats.Attacked = true;
             Attack(Stats.IsWithinRange);
             if (VFXAttack != null)
                 VFXAttack.Stop();
-            yield return new WaitForSeconds(Stats.AttackSpeed / 2);
+            yield return attackRecovery;
         }
 
         ContinueDestination();
@@ -88,7 +89,7 @@ public class RangeBoss : Boss
         if (VFXPassive == null || !gameObject.activeInHierarchy) yield break;
         
         VFXPassive.Play();
-        yield return new WaitForSeconds(delay);
+        yield return WaitCache.Seconds(delay);
         VFXPassive.Stop();
     }
 
@@ -104,7 +105,7 @@ public class RangeBoss : Boss
         PlayAnimator(CharacterAnimationState.Anim.Taunt);
         
         // Wait for taunt duration based on boss stats
-        yield return new WaitForSeconds(Stats.PassiveDuration);
+        yield return WaitCache.Seconds(Stats.PassiveDuration);
         
         DisableMovement(false);
         PassiveCol.gameObject.SetActive(false);

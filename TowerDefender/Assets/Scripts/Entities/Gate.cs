@@ -35,6 +35,8 @@ public class Gate : MonoBehaviour
     public AudioSource SFXDie { get; private set; }
 
     private Coroutine targetPoolCheckCoroutine;
+    private static readonly WaitForSeconds EmptyPoolCheckInterval = new WaitForSeconds(1f);
+    private static readonly WaitForSeconds PoolCheckInterval = new WaitForSeconds(3f);
 
     private void Awake()
     {
@@ -134,36 +136,46 @@ public class Gate : MonoBehaviour
     }
     public async void CheckGateHero()
     {
-        if (Player.Instance.GateHero[GateID] != null && 
-            Player.Instance.PlayerUnit[GateID].GateHero != Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().HeroType && 
-            Player.Instance.PlayerUnit[GateID].GateHero != Hero.GateHero.Empty)
-        {
-            DestroyHero();
-            GameObject newHero = await SpawnHero();
-            Player.Instance.GateHero[GateID] = newHero;
-            return;
-        }
-        
-        if (Player.Instance.PlayerUnit[GateID].GateHero == Hero.GateHero.Empty)
-            DestroyHero();
-        else
-            _ = SpawnHero();
+        // Gate already destroyed (its component is removed on death)
+        if (this == null) return;
+
+        Hero.GateHero wanted = Player.Instance.PlayerUnit[GateID].GateHero;
+        if (HeroUnit != null && HeroUnit.HeroType == wanted) return;
+
+        // Hide the current hero for later reuse; SpawnHero brings in (or moves over) the wanted one
+        DestroyHero();
+        if (wanted != Hero.GateHero.Empty)
+            await SpawnHero();
     }
+
+    // Takes the hero off this gate and hides it. It is not destroyed: assigning it again
+    // to any gate shows the same instance.
     public void DestroyHero()
     {
-        if (Player.Instance.GateHero[GateID] != null) 
-        if (Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().HeroType == Hero.GateHero.HealerHero)
+        HeroUnit hero = HeroUnit;
+        if (hero == null) return;
+        DetachHero(hero);
+        hero.SetGate(null);
+        GateUnitPool.Instance.Return(hero);
+    }
+
+    // Clears this gate's link to the hero and removes the healer's health bonus
+    private void DetachHero(HeroUnit hero)
+    {
+        if (hero.HeroType == Hero.GateHero.HealerHero)
         {
             int newMaxHealth = Player.Instance.PlayerUnit[GateID].GateMaxHealth -= AddedHeroHealth;
             int newHealth = Player.Instance.PlayerUnit[GateID].GateHealth -= AddedHeroHealth;
             Player.Instance.PlayerUnit[GateID].GateMaxHealth = newMaxHealth;
             Player.Instance.PlayerUnit[GateID].GateHealth = newHealth;
-            Player.Instance.Gate[GateID].SetMaxHealth(newMaxHealth);
-            Player.Instance.Gate[GateID].SetHealth(newHealth);
+            SetMaxHealth(newMaxHealth);
+            SetHealth(newHealth);
             AddedHeroHealth = 0;
         }
-        Destroy(Player.Instance.GateHero[GateID]);
-       
+        if (HeroUnit == hero)
+            HeroUnit = null;
+        if (Player.Instance.GateHero[GateID] == hero.gameObject)
+            Player.Instance.GateHero[GateID] = null;
     }
     public void UpdateHeroPassive()
     {
@@ -183,31 +195,45 @@ public class Gate : MonoBehaviour
     public async Task<GameObject> SpawnHero()
     {
         if (Health <= 0) return null;
-        if (Player.Instance.PlayerUnit[GateID].GateHero == Hero.GateHero.Empty) return null;
+        Hero.GateHero wanted = Player.Instance.PlayerUnit[GateID].GateHero;
+        if (wanted == Hero.GateHero.Empty) return null;
 
-        if (Player.Instance.GateHero[GateID] != null && 
-            Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().HeroType == 
-            Player.Instance.PlayerUnit[GateID].GateHero) 
-            return Player.Instance.GateHero[GateID];
+        if (HeroUnit != null && HeroUnit.HeroType == wanted)
+            return HeroUnit.gameObject;
 
-        GameObject hero = await AssetLoader.Instance.Spawn(
-            GameResourcePath.HeroPPath + Player.Instance.PlayerUnit[GateID].GateHero + ".prefab",
-            transform.GetChild(1).position + new Vector3(0, .04f, 0), 
-            Quaternion.identity);
+        Transform patrolRoot = transform.GetChild(1);
+        Vector3 spawnPosition = patrolRoot.position + new Vector3(0, .04f, 0);
+        HeroUnit hero = await GateUnitPool.Instance.GetHero(wanted, spawnPosition);
 
-        if (hero != null)
-        {
-            HeroUnit = hero.GetComponent<HeroUnit>();
-            
+        // The gate died, or the selection changed, while the hero was loading
+        if (hero == null || this == null || IsDead) return null;
+        if (Player.Instance.PlayerUnit[GateID].GateHero != wanted) return null;
+        if (HeroUnit == hero) return hero.gameObject;
+
+        // The hero may still be standing at another gate: move it here instead of making a copy
+        Gate previousGate = hero.AssignedGate;
+        if (previousGate != null && previousGate != this)
+            previousGate.DetachHero(hero);
+
+        // Hidden while it is moved: this stops its coroutines and makes its pathing restart from the new spot
+        hero.gameObject.SetActive(false);
+        hero.transform.SetParent(null, false);
+        hero.transform.SetPositionAndRotation(spawnPosition, Quaternion.identity);
+        if (hero.TryGetComponent(out Patrol patrol))
             for (int i = 0; i < 2; i++)
-                if(hero.TryGetComponent(out Patrol patrol))
-                    patrol.targets[i] = transform.GetChild(1).transform.GetChild(i);
-            
-            HeroUnit.SetGate(this);
-            Player.Instance.GateHero[GateID] = hero;
-        }
+                patrol.targets[i] = patrolRoot.GetChild(i);
+        hero.SetGate(this);
+        hero.gameObject.SetActive(true);
+        hero.ResetUnit();
 
-        return hero;
+        HeroUnit = hero;
+        Player.Instance.GateHero[GateID] = hero.gameObject;
+
+        // A healer moved from another gate took its health bonus with it (DetachHero above);
+        // grant it here. Only on a move: at level start the saved max health already includes it.
+        if (hero.HeroType == Hero.GateHero.HealerHero && previousGate != null && previousGate != this)
+            UpdateHeroPassive();
+        return hero.gameObject;
     }
 
     public async Task SpawnCannon()
@@ -216,8 +242,13 @@ public class Gate : MonoBehaviour
         for (int i = 0; i < Player.Instance.PlayerUnit[GateID].Cannons; i++ )
         {
             if (Cannon[i] != null) continue;
-            CannonUnit cannon = (await AssetLoader.Instance.Spawn(GameResourcePath.CannonPPath, transform.position, transform.rotation, transform))
-                .GetComponent<CannonUnit>();
+            CannonUnit cannon = await GateUnitPool.Instance.Get<CannonUnit>(GameResourcePath.CannonPPath, transform.position, transform.rotation, transform);
+            if (cannon == null) continue;
+            if (this == null || IsDead)
+            {
+                GateUnitPool.Instance.Return(cannon);
+                return;
+            }
             cannon.SetGate(this);
             cannon.transform.localPosition +=  GameSettings.CannonPositionOffset[i];
             cannon.transform.localScale +=  GameSettings.CannonScaleOffset;
@@ -250,9 +281,14 @@ public class Gate : MonoBehaviour
             Vector3 spawnOffset = IsLargeGate ?
                 new Vector3(xRange + spacing, 0, zRange) :
                 new Vector3(zRange, 0, xRange + spacing);
-            ArcherUnit archer = (await AssetLoader.Instance.Spawn(GameResourcePath.ArcherGateUnitPPath, platform.position + spawnOffset, platform.rotation))
-                .GetComponent<ArcherUnit>();
-   
+            ArcherUnit archer = await GateUnitPool.Instance.Get<ArcherUnit>(GameResourcePath.ArcherGateUnitPPath, platform.position + spawnOffset, platform.rotation);
+            if (archer == null) continue;
+            if (this == null || IsDead)
+            {
+                GateUnitPool.Instance.Return(archer);
+                return;
+            }
+
             archer.transform.localScale =  GameSettings.ArcherScaleOffset;
             archer.SetGate(this);
             Archer[i] = archer;
@@ -313,11 +349,23 @@ public class Gate : MonoBehaviour
             targetPoolCheckCoroutine = null;
         }
 
-        VFXGateDestruction.gameObject.SetActive(true);
-        VFXGateDestruction.Play();
-        SFXDie.Play();
+        // Sounds/VFX are loaded async and may not exist yet if the gate dies early (or on reset)
+        if (VFXGateDestruction != null)
+        {
+            VFXGateDestruction.gameObject.SetActive(true);
+            VFXGateDestruction.Play();
+        }
+        if (SFXDie != null)
+        {
+            SFXDie.Play();
 
-        AssetLoader.Instance.Release(SFXDie);
+            // Release the clip handle AddSound took, after the destruction sound finishes.
+            // On WebGL clips decode async; reading length before that logs
+            // "Trying to get length of sound which is not loaded yet", so fall back to a fixed delay.
+            AudioClip clip = SFXDie.clip;
+            if (clip != null)
+                AssetLoader.Instance.Release(clip, clip.loadState == AudioDataLoadState.Loaded ? clip.length : 3f);
+        }
 
         HealthBarTransform.gameObject.SetActive(false);
         GateCollider.gameObject.SetActive(false);
@@ -356,9 +404,13 @@ public class Gate : MonoBehaviour
     {
         if (Player.Instance.PlayerUnit[GateID].Cannons > 0)
         {
+            // Hidden, not destroyed: the next cannon bought on another gate reuses them
             for (int i = 0; i < Cannon.Length; i++)
                 if (Cannon[i] != null)
-                    Destroy(Cannon[i].transform.gameObject);
+                {
+                    GateUnitPool.Instance.Return(Cannon[i]);
+                    Cannon[i] = null;
+                }
 
             Player.Instance.PlayerUnit[GateID].Cannons = 0;
         }
@@ -403,6 +455,27 @@ public class Gate : MonoBehaviour
     }
     #endregion
 
+    // Called when a mob leaves one unit's range; keeps it while it attacks this
+    // gate or any other live unit on the gate still covers it
+    public void ReleaseIfOutOfRange(Mob mob)
+    {
+        if (mob.TargetGate == this) return;
+
+        Vector3 position = mob.transform.position;
+        if (Archer != null)
+            for (int i = 0; i < Archer.Length; i++)
+                if (IsCovering(Archer[i], position)) return;
+        if (Cannon != null)
+            for (int i = 0; i < Cannon.Length; i++)
+                if (IsCovering(Cannon[i], position)) return;
+        if (IsCovering(HeroUnit, position)) return;
+
+        TargetPool.Remove(mob);
+    }
+
+    private static bool IsCovering(BaseGateUnit unit, Vector3 position) =>
+        unit != null && !unit.Stats.HasDied && unit.IsInRange(position);
+
     public void StartTargetPoolCheck()
     {
         targetPoolCheckCoroutine ??= StartCoroutine(IETargetPoolCheck());
@@ -437,12 +510,12 @@ public class Gate : MonoBehaviour
                     yield break; // Exit the coroutine
                 }
                 
-                yield return new WaitForSeconds(1f); // Wait a bit before checking again if no targets
+                yield return EmptyPoolCheckInterval; // Wait a bit before checking again if no targets
             }
             else
             {
                 emptyCheckCounter = 0; // Reset counter when we have targets
-                yield return new WaitForSeconds(3f); // Regular check interval
+                yield return PoolCheckInterval; // Regular check interval
             }
         }
     }

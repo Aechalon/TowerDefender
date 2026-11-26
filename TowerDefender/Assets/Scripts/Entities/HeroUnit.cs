@@ -13,6 +13,8 @@ public class HeroUnit : BaseGateUnit
     // Add these fields to cache coroutines
     private Coroutine activateSkillCoroutine;
     private Coroutine waitForActiveSkillCoroutine;
+    private static readonly WaitForSeconds CooldownTick = new WaitForSeconds(1);
+    private static readonly WaitForSeconds SkillRetryInterval = new WaitForSeconds(.5f);
 
     public override void Awake()
     {
@@ -31,8 +33,29 @@ public class HeroUnit : BaseGateUnit
             transform)).GetComponent<ParticleSystem>();
         VFXRegen.gameObject.SetActive(false);
         Cooldown = Stats.Cooldown / 2;
-        StartCoroutine(WaitForActiveSkill());
         Retry = 3;
+        // Hidden while loading (moved or parked): ResetUnit starts the cooldown when it is shown
+        if (isActiveAndEnabled)
+            waitForActiveSkillCoroutine ??= StartCoroutine(WaitForActiveSkill());
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        activateSkillCoroutine = null;
+        waitForActiveSkillCoroutine = null;
+        if (Stats != null)
+            Stats.OnRegen = false;
+        if (VFXRegen != null)
+            VFXRegen.Stop();
+    }
+
+    // Called after the hero is shown again at a gate; resumes a cooldown that was cut off
+    public override void ResetUnit()
+    {
+        base.ResetUnit();
+        if (VFXRegen != null && Cooldown > 0)
+            waitForActiveSkillCoroutine ??= StartCoroutine(WaitForActiveSkill());
     }
     public override void AttackTarget()
     {
@@ -69,7 +92,7 @@ public class HeroUnit : BaseGateUnit
         
         ActivateSkillType();
         Cooldown = Stats.Cooldown;
-        Animator.Play(CharacterAnimationState.Anim.AttackA.ToString());
+        Animator.Play(CharacterAnimationState.Hash(CharacterAnimationState.Anim.AttackA));
         
         // Start cooldown coroutine
         if (waitForActiveSkillCoroutine == null)
@@ -95,13 +118,13 @@ public class HeroUnit : BaseGateUnit
             Cooldown -= 1;
             if (Cooldown == 0)
                 break;
-            yield return new WaitForSeconds(1);
+            yield return CooldownTick;
         }
         
         DisableMovement(false);
         PlayAnimator(CharacterAnimationState.Anim.Idle);
         Stats.OnRegen = false;
-        VFXRegen.Stop();
+        if (VFXRegen != null) VFXRegen.Stop();
         // Clear the coroutine reference
         waitForActiveSkillCoroutine = null;
         
@@ -128,7 +151,7 @@ public class HeroUnit : BaseGateUnit
                 transform.eulerAngles = new Vector3(0, transform.eulerAngles.y, 0);
                 ActivateSkill();
             }
-            yield return new WaitForSeconds(0.5f);
+            yield return SkillRetryInterval;
         }
         TargetMob = null;
         activateSkillCoroutine = null;
@@ -136,7 +159,7 @@ public class HeroUnit : BaseGateUnit
     public override void Die()
     {
         if (Stats.HasDied) return;
-        VFXRegen.Stop();
+        if (VFXRegen != null) VFXRegen.Stop();
         Player.Instance.DeadHero[(int)HeroType] = true;
         PlayAnimator(CharacterAnimationState.Anim.Die);
         StopAllCoroutines();

@@ -25,7 +25,7 @@ public class SpellLightning : PlayerSpell
             transform.position =
             Vector3.MoveTowards(transform.position, direction,
             LightningSpell.Attribute.Speed * Time.deltaTime);
-            yield return new WaitForSeconds(.02f);
+            yield return WaitCache.Seconds(.02f);
         }
     }
     private void OnTriggerEnter(Collider collider)
@@ -69,7 +69,7 @@ public class SpellLightning : PlayerSpell
                     LightningSpell.Attribute.MaxDamage);
             if (mob.gameObject.activeSelf)
                 mob.TakeDamage(randomDamage, true);
-            yield return new WaitForSeconds(LightningSpell.Attribute.Rate);
+            yield return WaitCache.Seconds(LightningSpell.Attribute.Rate);
             time += 1;
             if(time >= LightningSpell.Attribute.Duration -1)
                 break;

@@ -1,4 +1,3 @@
-using Pathfinding;
 using System.Collections;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -17,14 +16,14 @@ public class Mob : MonoBehaviour
     public Vector3 AttackOffset;
     public Vector3 TargetOffset;
     public bool ModifiedStats { get; private set; }
-    public Vector3 Destination { get; private set; }
-    public AILerp AILerp { get; private set; }
+    public Vector3 Destination => Movement.Destination;
+    public MobMovement Movement { get; private set; }
     public Animator Animator { get; private set; }
     public Gate TargetGate { get; private set; }
- 
+
 
     public CharacterAnimationState.Anim CurrentState {  get; private set; }
-    public FloatingTextObjectPool DamageTextPool { get; private set; }
+    private static readonly Vector3 DamageTextOffset = new Vector3(0, .5f, 0);
 
 
     protected Coroutine BlindIE;
@@ -40,11 +39,24 @@ public class Mob : MonoBehaviour
     protected Coroutine BlindCoroutine;
     protected Coroutine StunCoroutine;
     protected Coroutine StatsModifyCoroutine;
+    protected Coroutine AttackLoopCoroutine;
+    protected Coroutine TargetCheckerCoroutine;
 
-    public Quaternion HealthBarConstantRotation { get; private set; }
+    // The old Euler(0, -rotation.y, 0) fed a quaternion component in as degrees,
+    // which was always within 1 degree of identity
+    public Quaternion HealthBarConstantRotation => Quaternion.identity;
+    private static readonly Vector3 StunVFXOffset = new Vector3(0, 1f, 0);
+    private static readonly Vector3 BuffVFXOffset = new Vector3(0, .2f, 0);
     // Add coroutine cache field
     private Coroutine ReturnToPoolCoroutine;
     private Quaternion lastMobRotation;
+    private WaitUntil _waitForAttackReset;
+    private Vector3[] _route;
+    private static bool _warnedNoRoute;
+    private static readonly WaitForSeconds ReturnToPoolDelay = new WaitForSeconds(2f);
+
+    // Shared by the attack loops so they don't allocate a WaitUntil per attack
+    protected WaitUntil WaitForAttackReset => _waitForAttackReset ??= new WaitUntil(() => !Stats.Attacked);
 
     public void SetTargetGate(Gate gate) => TargetGate = gate;
 
@@ -53,30 +65,53 @@ public class Mob : MonoBehaviour
 
         AudioManager.Instance.AddSFX(SFXDie);
 
-        GameObject textPoolObj = await AssetLoader.Instance.Spawn(GameResourcePath.FloatingTextPoolPath,
-            transform.position + new Vector3(0, .5f, 0), Quaternion.identity,
-            parent: transform);
+        // Damage numbers come from one pool shared by all mobs
+        await DamageNumbers.Instance.Preload();
 
-        GameObject vfxStun = await AssetLoader.Instance.Spawn(GameResourcePath.VFXStunPPath,
-            transform.position + new Vector3(0, 1f, 0), Quaternion.identity,
-            parent: transform);
+        // Most mobs are never stunned or buffed, so the VFX are created on first use
+        await PrefabCache.Instance.Preload(GameResourcePath.VFXStunPPath);
+        await PrefabCache.Instance.Preload(GameResourcePath.VFXBuffPPath);
+    }
 
-        GameObject vfxBuff = await AssetLoader.Instance.Spawn(GameResourcePath.VFXBuffPPath,
-            transform.position + new Vector3(0, .2f, 0), Quaternion.identity,
-            parent: transform);
+    private ParticleSystem GetStunVFX()
+    {
+        if (VFXStun == null)
+            VFXStun = CreateVFX(GameResourcePath.VFXStunPPath, StunVFXOffset);
+        return VFXStun;
+    }
 
-        DamageTextPool = textPoolObj.GetComponent<FloatingTextObjectPool>();
-        VFXStun = vfxStun.GetComponent<ParticleSystem>();
-        VFXBuff = vfxBuff.GetComponent<ParticleSystem>();
+    private ParticleSystem GetBuffVFX()
+    {
+        if (VFXBuff == null)
+            VFXBuff = CreateVFX(GameResourcePath.VFXBuffPPath, BuffVFXOffset);
+        return VFXBuff;
+    }
+
+    private ParticleSystem CreateVFX(string path, Vector3 offset)
+    {
+        GameObject vfx = PrefabCache.Instance.Create(path, transform.position + offset, Quaternion.identity, transform);
+        return vfx != null ? vfx.GetComponent<ParticleSystem>() : null;
     }
 
     public virtual void Awake()
     {
-        AILerp = GetComponent<AILerp>();
+        Movement = GetComponent<MobMovement>();
+        if (Movement == null)
+            Movement = gameObject.AddComponent<MobMovement>();
+        // Until AILerp is removed from the mob prefabs, keep it from moving the mob as well
+        if (TryGetComponent(out Pathfinding.AILerp aiLerp))
+            aiLerp.enabled = false;
         Animator = GetComponentInChildren<Animator>();
         Collider = GetComponent<BoxCollider>();
-  
-        HealthBarConstantRotation = Quaternion.Euler(0, -transform.rotation.y, 0);
+
+        // A collider without a Rigidbody is "static"; moving one every frame (MobMovement)
+        // makes PhysX rebuild its static structures. A kinematic body makes it a cheap mover.
+        if (!TryGetComponent(out Rigidbody body))
+            body = gameObject.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.useGravity = false;
+        body.interpolation = RigidbodyInterpolation.None;
+
         lastMobRotation = transform.rotation;
 
     }
@@ -84,7 +119,7 @@ public class Mob : MonoBehaviour
     public void LateUpdate()
     {
         // Only update health bar rotation if mob has rotated
-        if (transform.rotation != lastMobRotation)
+        if (HealthBarTransform != null && transform.rotation != lastMobRotation)
         {
             HealthBarTransform.rotation = HealthBarConstantRotation;
             lastMobRotation = transform.rotation;
@@ -104,35 +139,38 @@ public class Mob : MonoBehaviour
             StopCoroutine(ReturnToPoolCoroutine);
             ReturnToPoolCoroutine = null;
         }
+        // Disabling stops every coroutine, so drop the stale handles
+        AttackLoopCoroutine = null;
+        TargetCheckerCoroutine = null;
     }
     public async virtual void Start()
     {
         await InitializeAssets();
-    
+
     }
-    private void LevelIncreased(int level)
+    // Per-wave stat growth, scaled by the level's Difficulty (1 = original growth)
+    private void LevelIncreased(int level, float difficulty)
     {
-        Stats.Health += Mathf.RoundToInt(Stats.Health * (level * .5f));
-        Stats.Damage += Mathf.RoundToInt(Stats.Damage * (level * .5f));
-        Stats.Speed += Mathf.RoundToInt(Stats.Speed * (level * .1f));
+        Stats.Health += Mathf.RoundToInt(Stats.Health * (level * .5f * difficulty));
+        Stats.Damage += Mathf.RoundToInt(Stats.Damage * (level * .5f * difficulty));
+        Stats.Speed += Mathf.RoundToInt(Stats.Speed * (level * .1f * difficulty));
     }
 
     public void PlayAnimator(CharacterAnimationState.Anim state)
     {
-        var stateId = Animator.StringToHash(state.ToString());
-        var hasState = Animator.HasState(0, stateId);
-        if (!hasState) return;
-        Animator.Play(state.ToString());
+        int stateId = CharacterAnimationState.Hash(state);
+        if (!Animator.HasState(0, stateId)) return;
+        Animator.Play(stateId);
     }
     public void DisableMovement(bool enable)
     {
-        bool preventMovement = Stats.IsStunned || 
+        bool preventMovement = Stats.IsStunned ||
             Stats.IsBlind ||
             Stats.IsWithinRange;
-       
+
         if (!enable && preventMovement && TargetGate != null) return;
         Stats.MovementStopped = enable;
-        AILerp.canMove = !enable;
+        Movement.CanMove = !enable;
         if (Stats.HasDied)
             return;
         PlayAnimator(Stats.MovementStopped ? CharacterAnimationState.Anim.Idle : CharacterAnimationState.Anim.Walk);
@@ -144,17 +182,37 @@ public class Mob : MonoBehaviour
         if (StunCoroutine != null)
         {
             StopCoroutine(StunCoroutine);
-            VFXStun.Stop();
+            if (VFXStun != null) VFXStun.Stop();
         }
 
         StunCoroutine = StartCoroutine(IEStunned(seconds));
     }
 
+    // Picks one of the baked routes for this life; called by MobPool on spawn
+    public void StartPath()
+    {
+        _route = MobPathManager.Instance != null ? MobPathManager.Instance.GetRandomPath() : null;
+        if (_route == null)
+        {
+            if (!_warnedNoRoute)
+                Debug.LogWarning("No baked mob paths (add MobPathManager to the A* Path object and press Generate Paths). Mobs will walk straight to the castle.");
+            _warnedNoRoute = true;
+            _route = new[] { Castle.Instance.transform.position };
+        }
+        FollowPath();
+    }
+
+    // Resumes the assigned route from the closest point on it
+    public void FollowPath()
+    {
+        Movement.FollowRoute(_route);
+        DisableMovement(false);
+    }
+
+    // Straight-line move to a single point, used while blinded
     public void SetDestination(Vector3 destination)
     {
-        Destination = destination;
-        AILerp.destination = destination;
-        AILerp.SearchPath();
+        Movement.MoveTo(destination);
         DisableMovement(false);
     }
     public void TakeDamage(int damage, bool critical, float seconds)
@@ -163,7 +221,7 @@ public class Mob : MonoBehaviour
     }
     private IEnumerator IELateDamage(int damage, bool critical, float seconds)
     {
-        yield return new WaitForSeconds(seconds);
+        yield return WaitCache.Seconds(seconds);
         TakeDamage(damage, critical);
     }
     public void ModifyStats(Entity buff, float duration)
@@ -173,7 +231,7 @@ public class Mob : MonoBehaviour
         if (StatsModifyCoroutine != null)
         {
             StopCoroutine(StatsModifyCoroutine);
-            VFXBuff.Stop();
+            if (VFXBuff != null) VFXBuff.Stop();
         }
 
         StatsModifyCoroutine = StartCoroutine(IEModifyStats(buff, duration));
@@ -184,20 +242,16 @@ public class Mob : MonoBehaviour
         try
         {
             ModifiedStats = true;
-            VFXBuff.Play();
+            if (GetBuffVFX() != null) VFXBuff.Play();
             ModifyEntity(buff, true);
 
-            float time = duration;
-            while (time > 0 && !Stats.HasDied)
-            {
-                time -= Time.deltaTime;
-                yield return null;
-            }
+            // Die() stops this coroutine, so no per-frame HasDied polling is needed
+            yield return WaitCache.Seconds(duration);
         }
         finally
         {
             // Cleanup
-            VFXBuff.Stop();
+            if (VFXBuff != null) VFXBuff.Stop();
             if (!Stats.HasDied)
             {
                 ModifyEntity(buff, false);
@@ -208,23 +262,38 @@ public class Mob : MonoBehaviour
     }
     private void ModifyEntity(Entity buff, bool apply)
     {
-        Stats.Health += apply ?  buff.Health : -buff.Health;
+        int healthDelta = apply ? buff.Health : -buff.Health;
+        Stats.Health += healthDelta;
         Stats.Damage += apply ? buff.Damage : -buff.Damage;
         Stats.Speed += apply ? buff.Speed : -buff.Speed;
         Stats.AttackSpeed += apply ? -buff.AttackSpeed : buff.AttackSpeed ;
         Stats.AttackRange += apply ? buff.AttackRange : -buff.AttackRange;
         ModifiedStats = apply;
-        MobSetUp();
+        ApplyModifiedStats(healthDelta);
+    }
+
+    // Only pushes changed stats to movement and the health bar; a full MobSetUp
+    // would reset combat state, refill health and re-apply level scaling
+    private void ApplyModifiedStats(int healthDelta)
+    {
+        Movement.Speed = Stats.Speed;
+        Animator.speed = Stats.Speed;
+
+        if (HealthBar == null || HealthBar.HealthSystem == null) return;
+        int maxHealth = Mathf.Max(1, HealthBar.MaxHealth + healthDelta);
+        Stats.Health = Mathf.Clamp(Stats.Health, 1, maxHealth);
+        HealthBar.SetMaxHealth(maxHealth);
+        HealthBar.SetHealth(Stats.Health);
     }
 
     public void TakeDamage(int damage, bool critical)
     {
         if (Stats.HasDied) return;
+        if (HealthBar == null) return;
         HealthBar.TakeDamage(damage);
-        if (DamageTextPool != null)
-            DamageTextPool.DamageTaken(damage, critical);
+        DamageNumbers.Instance.Show(transform.position + DamageTextOffset, transform.lossyScale, damage, critical);
         Stats.Health = HealthBar.GetHealth();
- 
+
         if (Stats.Health > 0)
         {
             // Disable Hit Animation
@@ -235,10 +304,21 @@ public class Mob : MonoBehaviour
     }
     public void AttackTarget(Gate gate)
     {
-        StartCoroutine(IEAttackTarget(gate));
+        if (Stats.IsAttacking && TargetGate == gate) return;
+
+        if (AttackLoopCoroutine != null)
+            StopCoroutine(AttackLoopCoroutine);
+        AttackLoopCoroutine = StartCoroutine(IEAttackTarget(gate));
     }
 
     public virtual IEnumerator IEAttackTarget(Gate gate) { yield return null; }
+
+    protected void StartTargetChecker(Transform target, float interval)
+    {
+        if (TargetCheckerCoroutine != null)
+            StopCoroutine(TargetCheckerCoroutine);
+        TargetCheckerCoroutine = StartCoroutine(IETargetChecker(target, interval));
+    }
 
     public IEnumerator IETargetChecker(Transform target, float interval)
     {
@@ -251,9 +331,9 @@ public class Mob : MonoBehaviour
         {
             if(TargetGate == null || TargetGate.Health <= 0)
                 break;
-            float distance = Vector3.Distance(transform.position, target.position);
-            bool currentlyWithinRange = distance <= Stats.AttackRange;
-            
+            float sqrDistance = (transform.position - target.position).sqrMagnitude;
+            bool currentlyWithinRange = sqrDistance <= Stats.AttackRange * Stats.AttackRange;
+
             if (currentlyWithinRange != wasWithinRange)
             {
                 DisableMovement(currentlyWithinRange);
@@ -266,11 +346,21 @@ public class Mob : MonoBehaviour
         ContinueDestination();
     }
     public void ContinueDestination()
-    {    
-        StopCoroutine(IETargetChecker(Castle.Instance.transform,1f));
-        StopCoroutine(IEAttackTarget(null));
+    {
+        // Called from the end of either loop; stop the other one so it can't
+        // later reset a newer target or path again
+        if (TargetCheckerCoroutine != null)
+        {
+            StopCoroutine(TargetCheckerCoroutine);
+            TargetCheckerCoroutine = null;
+        }
+        if (AttackLoopCoroutine != null)
+        {
+            StopCoroutine(AttackLoopCoroutine);
+            AttackLoopCoroutine = null;
+        }
         TargetGate = null;
-        SetDestination(Castle.Instance.transform.position);
+        FollowPath();
         PlayAnimator(CharacterAnimationState.Anim.Walk);
         Stats.Attacked = false;
         Stats.IsWithinRange = false;
@@ -294,13 +384,14 @@ public class Mob : MonoBehaviour
 
     private void MobSetUp()
     {
-        AILerp.speed = Stats.Speed;
+        Movement.Speed = Stats.Speed;
         Animator.speed = Stats.Speed;
         Stats.Refresh();
-        _ = SpawnHealthBar();
         Stats.Level = LevelSpawner.Instance.TotalWaves <= 0 ? 1 : LevelSpawner.Instance.TotalWaves;
         if (Stats.Type != MobType.Boss)
-            LevelIncreased(Stats.Level);
+            LevelIncreased(Stats.Level, LevelSpawner.Instance.CurrentLevel.Difficulty);
+        // After level scaling so recycled mobs get the same scaled health as new ones
+        _ = SpawnHealthBar();
 
     }
     public async Task SpawnHealthBar()
@@ -308,7 +399,7 @@ public class Mob : MonoBehaviour
         if (HealthBar == null)
         {
             Transform healthBarTransform = (await AssetLoader.Instance.Spawn(GameResourcePath.HealthBarPPath,
-                transform.position + GameSettings.MobHealthBarPositionOffset, Quaternion.Euler(0, 180, 0),
+                transform.position + GameSettings.MobHealthBarPositionOffset, HealthBarConstantRotation,
                 transform)).transform;
             HealthBarTransform = healthBarTransform;
             HealthBarTransform.localScale = GameSettings.MobHealthBarScale;
@@ -337,19 +428,21 @@ public class Mob : MonoBehaviour
         if (Stats.HasDied) return;
         if(SFXDie.clip != null)
         SFXDie.Play();
-        // Stop all active coroutines
-        if (BlindCoroutine != null) StopCoroutine(BlindCoroutine);
-        if (StunCoroutine != null) StopCoroutine(StunCoroutine);
-        if (StatsModifyCoroutine != null) StopCoroutine(StatsModifyCoroutine);
 
         // Reset references
         Stats.HasDied = true;
         BlindCoroutine = null;
         StunCoroutine = null;
         StatsModifyCoroutine = null;
+        AttackLoopCoroutine = null;
+        TargetCheckerCoroutine = null;
 
-        // Continue with normal die logic
+        // StopAllCoroutines skips their finally blocks, so clear what they would have
         StopAllCoroutines();
+        ModifiedStats = false;
+        if (VFXBuff != null) VFXBuff.Stop();
+        if (VFXStun != null) VFXStun.Stop();
+
         DisableMovement(true);
         PlayAnimator(CharacterAnimationState.Anim.Die);
 
@@ -369,7 +462,7 @@ public class Mob : MonoBehaviour
 
         if (!gameObject.activeSelf) return;
         ReturnToPoolCoroutine = StartCoroutine(IEReturnToPool());
-        
+
     }
 
     public void Blind(Vector3[] destination, float duration)
@@ -380,33 +473,40 @@ public class Mob : MonoBehaviour
         if (BlindCoroutine != null)
         {
             StopCoroutine(BlindCoroutine);
-            VFXStun.Stop();
+            if (VFXStun != null) VFXStun.Stop();
         }
 
         BlindCoroutine = StartCoroutine(IEBlind(destination, duration));
     }
+    // Blind targets are random offsets that include height; stay on the mob's own level
+    private Vector3 PickBlindPoint(Vector3[] randomDestination)
+    {
+        Vector3 point = randomDestination[Random.Range(0, randomDestination.Length)];
+        point.y = transform.position.y;
+        return point;
+    }
+
     private IEnumerator IEBlind(Vector3[] randomDestination, float duration)
     {
         try
         {
             Stats.IsBlind = true;
-            Vector3 originalDestination = Castle.Instance.transform.position;
-            Vector3 currentDestination = randomDestination[Random.Range(0, randomDestination.Length - 1)];
+            Vector3 currentDestination = PickBlindPoint(randomDestination);
 
             SetDestination(currentDestination);
-            VFXStun.Play();
+            if (GetStunVFX() != null) VFXStun.Play();
             float time = 0;
 
             while (time <= duration && !Stats.HasDied)
             {
                 time += Time.deltaTime;
-                
-                if (Vector3.Distance(transform.position, currentDestination) <= 1)
+
+                if ((transform.position - currentDestination).sqrMagnitude <= 1)
                 {
-                    currentDestination = randomDestination[Random.Range(0, randomDestination.Length-1)];
+                    currentDestination = PickBlindPoint(randomDestination);
                     SetDestination(currentDestination);
                 }
-                
+
                 yield return null;
             }
         }
@@ -416,9 +516,9 @@ public class Mob : MonoBehaviour
             Stats.IsBlind = false;
             if (!Stats.HasDied)
             {
-                SetDestination(Castle.Instance.transform.position);
+                FollowPath();
             }
-            VFXStun.Stop();
+            if (VFXStun != null) VFXStun.Stop();
             BlindCoroutine = null;
         }
     }
@@ -429,16 +529,12 @@ public class Mob : MonoBehaviour
         try
         {
             DisableMovement(true);
-            VFXStun.Play();
+            if (GetStunVFX() != null) VFXStun.Play();
             Stats.IsStunned = true;
             PlayAnimator(CharacterAnimationState.Anim.Stunned);
-            
-            float time = 0;
-            while (time < seconds && !Stats.HasDied)
-            {
-                time += Time.deltaTime;
-                yield return null;
-            }
+
+            // Die() stops this coroutine, so no per-frame HasDied polling is needed
+            yield return WaitCache.Seconds(seconds);
         }
         finally
         {
@@ -448,7 +544,7 @@ public class Mob : MonoBehaviour
             {
                 DisableMovement(false);
             }
-            VFXStun.Stop();
+            if (VFXStun != null) VFXStun.Stop();
             StunCoroutine = null;
         }
     }
@@ -457,8 +553,8 @@ public class Mob : MonoBehaviour
     {
         try
         {
-            yield return new WaitForSeconds(2f);
-            
+            yield return ReturnToPoolDelay;
+
             if (gameObject.activeSelf) // Double check active state
             {
                 Stats.HasDied = false;

@@ -41,7 +41,7 @@ public class SpellSinkHole : PlayerSpell
                 transform.position + gravity, (SinkHoleSpell.Attribute.Power * .1f) * Time.deltaTime);
             if (Vector3.Distance(mob.transform.position, transform.position) < .3f)
             break;
-            yield return new WaitForSeconds(.01f);
+            yield return WaitCache.Seconds(.01f);
         }
 
     }

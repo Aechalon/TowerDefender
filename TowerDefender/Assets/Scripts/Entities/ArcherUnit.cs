@@ -4,48 +4,55 @@ using UnityEngine;
 
 public class ArcherUnit : BaseGateUnit
 {
+    private static readonly Vector3 ProjectileOffset = new Vector3(0, .2f, 0);
+
+    // Damage for the current engagement; Stats keeps the unmodified base values
+    private int _attackDamage;
+
     public override void Awake()
     {
         base.Awake();
-       
+
         Stats = Unit.Archer.Class();
     }
+
+    #region ArcherBuff
+    // Shared with WallMountHandler so the purchase preview matches what the archer does
+    public static float GetAttackInterval(float baseAttackSpeed, float heroBuff = 0)
+    {
+        float speedUpgrade = GateUnit.GetUnitLevel(GateUnit.UnitUpgradeType.ArcherSpeed) * .1f;
+        return Mathf.Max(MinAttackInterval, baseAttackSpeed - speedUpgrade - heroBuff);
+    }
+
+    public static int GetDamage(int baseDamage)
+    {
+        int damageUpgrade = GateUnit.GetUnitLevel(GateUnit.UnitUpgradeType.ArcherDamage);
+        return baseDamage * damageUpgrade;
+    }
+    #endregion
+
     protected override async Task InitializeAsync()
     {
-        Vector3 projectileOrigin = transform.position + new Vector3(0, .2f, 0);
-
-        SFXDie = await AssetLoader.Instance.AddSound(gameObject, GameResourcePath.SFXArcherDiePath, false); 
+        SFXDie = await AssetLoader.Instance.AddSound(gameObject, GameResourcePath.SFXArcherDiePath, false);
         SFXShoot = await AssetLoader.Instance.AddSound(gameObject, GameResourcePath.SFXArcherShootPath, false);
 
-        GameObject projectile = await 
-            AssetLoader.Instance.Spawn(GameResourcePath.ArrowProjectilePPath, projectileOrigin, Quaternion.identity);
-
-        Projectile = projectile.GetComponent<Projectile>();
-        Projectile.SetOrigin(projectileOrigin);
+        await ProjectilePool.Instance.Preload(GameResourcePath.ArrowProjectilePPath, 2);
     }
     public override IEnumerator IEAttackTarget()
     {
         DisableMovement(true);
         Stats.IsAttacking = true;
 
-        #region ArcherBuff
-        float archerSpeedUpgrade =
-            Stats.AttackSpeed
-            - (GateUnit.GetUnitLevel(GateUnit.UnitUpgradeType.ArcherSpeed) * .1f);
-        int archerDamageUpgrade = GateUnit.GetUnitLevel(GateUnit.UnitUpgradeType.ArcherDamage);
         float archerHeroBuff = 0;
         if (Gate != null)
-        archerHeroBuff = 
+        archerHeroBuff =
             Player.Instance.PlayerUnit[Gate.GateID].GateHero
             == Hero.GateHero.ArcherHero
             ? HeroSkill.GetPassive(HeroSkill.Passive.ARCHER_SPEED) : 0;
-        float totalAttackSpeed = archerSpeedUpgrade - archerHeroBuff;
-        float totalDamage = Stats.Damage * archerDamageUpgrade;
-        #endregion
 
-        Stats.AttackSpeed = totalAttackSpeed;
-        Stats.Damage = Mathf.RoundToInt(totalDamage);
-
+        // Computed into locals: writing these back into Stats compounded on every engagement
+        _attackDamage = GetDamage(Stats.Damage);
+        WaitForSeconds attackDelay = new WaitForSeconds(GetAttackInterval(Stats.AttackSpeed, archerHeroBuff));
 
         while (Stats.IsAttacking && !Stats.HasDied)
         {
@@ -68,8 +75,8 @@ public class ArcherUnit : BaseGateUnit
                 break;
 
             Shoot();
-            yield return new WaitForSeconds(Stats.AttackSpeed);
-         
+            yield return attackDelay;
+
         }
 
         Stats.IsAttacking = false;
@@ -78,12 +85,15 @@ public class ArcherUnit : BaseGateUnit
     public override void Shoot()
     {
         if (TargetMob == null || !TargetMob.gameObject.activeSelf) return;
-        SFXShoot.Play();
+        Projectile arrow = ProjectilePool.Instance.Get<Projectile>(GameResourcePath.ArrowProjectilePPath);
+        if (arrow == null) return;
+
+        PlayShared(SFXShoot);
         PlayAnimator(CharacterAnimationState.Anim.AttackA);
-        Projectile.gameObject.SetActive(true);
-        Projectile.SetTargetMob(TargetMob);
-        Projectile.SetTarget(TargetMob.transform.position, true);
-        Projectile.SetDamage(Stats.Damage, false);
+        arrow.SetTargetMob(TargetMob);
+        arrow.SetOrigin(transform.position + ProjectileOffset);
+        arrow.SetTarget(TargetMob.transform.position, true);
+        arrow.SetDamage(_attackDamage, false);
 
     }
     public override void Die()
@@ -92,7 +102,7 @@ public class ArcherUnit : BaseGateUnit
         if (Gate != null)
             Player.Instance.PlayerUnit[Gate.GateID].Archers -= 1;
 
-        
+
         DisableMovement(true);
         PlayAnimator(CharacterAnimationState.Anim.Die);
         base.Die();

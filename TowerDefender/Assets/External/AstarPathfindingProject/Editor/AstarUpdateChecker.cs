@@ -107,8 +107,10 @@ namespace Pathfinding {
 		};
 
 		static AstarUpdateChecker() {
-			// Add a callback so that we can parse the message when it has been downloaded
-			EditorApplication.update += UpdateCheckLoop;
+			// Automatic update checks disabled for this project: the check uses plain http, which Unity 6
+			// blocks, so it only logged "Insecure connection not allowed" on every editor start.
+			// CheckForUpdatesNow() still works if a manual check is ever wanted.
+			// EditorApplication.update += UpdateCheckLoop;
 			EditorBase.getDocumentationURL = () => GetURL("documentation");
 		}
 

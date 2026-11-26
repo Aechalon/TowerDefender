@@ -125,7 +125,7 @@ public class GameSceneManager : MonoBehaviour
     public void ClickWallMount()
     {
         if (PlayerReady) return;
-        int randomWall = Random.Range(0, WallMounts.Length - 1);
+        int randomWall = Random.Range(0, WallMounts.Length);
         WallMountHandler.gameObject.SetActive(true);
         WallMountHandler.StartCanvas(WallMounts[randomWall]);
     }

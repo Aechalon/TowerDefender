@@ -101,7 +101,8 @@ public class PlayerController : MonoBehaviour
                 GameSceneManager.Instance.OpenHandler(gate, true);
                 break;
 
-            case bool _ when hit.collider.TryGetComponent(out WallMount wallMount)
+            // Colliders sit on child objects, so look up the hierarchy for the mount
+            case bool _ when hit.collider.GetComponentInParent<WallMount>() is WallMount wallMount
             && !PlayerSpellManager.Instance.UsedTargetSpell:
                 GameSceneManager.Instance.OpenWallMount(wallMount);
                 break;

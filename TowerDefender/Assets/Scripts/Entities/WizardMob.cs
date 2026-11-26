@@ -31,11 +31,9 @@ public class WizardMob : RangeMob
             GetComponent<ParticleSystem>();
         Spell = (await AssetLoader.Instance.Spawn(GameResourcePath.FireWallPPath, projectileOrigin))
             .GetComponent<EnemySpell>();
-        Projectile = (await AssetLoader.Instance.Spawn(GameResourcePath.FireBallPPath))
-            .GetComponent<EnemyProjectile>();
         VFXAttack.gameObject.SetActive(false);
         Spell.gameObject.SetActive(false);
-        Projectile.gameObject.SetActive(false);
+        await ProjectilePool.Instance.Preload(GameResourcePath.FireBallPPath);
     }
     public override void Attack(bool withinRange)
     {
@@ -55,20 +53,22 @@ public class WizardMob : RangeMob
 
         if (TargetGate == null) yield break;
 
-        Projectile.SetTargetGate(TargetGate);
-        Projectile.gameObject.SetActive(true);
-        Projectile.SetTarget(TargetGate.transform.position + TargetOffset, true);
-        Projectile.SetDamage(Stats.Damage, false); 
-        Projectile.SetOrigin(transform.position + AttackOffset);
-        Projectile.Launch(transform.position + AttackOffset);
+        EnemyProjectile fireball = ProjectilePool.Instance.Get<EnemyProjectile>(GameResourcePath.FireBallPPath);
+        if (fireball != null)
+        {
+            fireball.SetTargetGate(TargetGate);
+            fireball.SetTarget(TargetGate.transform.position + TargetOffset, false);
+            fireball.SetDamage(Stats.Damage, false);
+            fireball.Launch(transform.position + AttackOffset);
+        }
         VFXAttack.gameObject.SetActive(false);
-        yield return new WaitForSeconds(delay);
+        yield return WaitCache.Seconds(delay);
         ResetAttack();
 
     }
     public virtual IEnumerator IESpawnAOE(float delay)
     {
-        yield return new WaitForSeconds(delay);
+        yield return WaitCache.Seconds(delay);
         ResetAttack();
         if (TargetGate == null) yield break;
         if(Spell == null) yield break;

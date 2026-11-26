@@ -10,6 +10,7 @@ public class LevelSpawner : MonoBehaviour
     [SerializeField] private Vector2 _zRandomOffset = new Vector2(-7f, 7f);
     [SerializeField] private GameObject _spawnPoint;
 
+    public Transform SpawnPoint => _spawnPoint != null ? _spawnPoint.transform : null;
     public Wave[] Waves { get; private set; }
     public WaveGenerator WaveGenerator { get; private set; }
     private Coroutine startWaveCoroutine;
@@ -37,6 +38,7 @@ public class LevelSpawner : MonoBehaviour
         // Get the level
         // int level = Player.Instance.CurrentLevel > LevelManager.Instance.GetLevelList().Length - 1 ? 0 : Player.Instance.CurrentLevel;
         CurrentLevel = LevelManager.Instance.CurrentLevel;
+        WaveGenerator.SetLevel(CurrentLevel);
 
         // Generate waves first
         if (CurrentLevel.GenerateWavesAutomatically)
@@ -97,7 +99,7 @@ public class LevelSpawner : MonoBehaviour
                 Countdown -= 1;
                 if (Countdown < 11)
                     GameSceneManager.Instance.TextCountdown.text = Countdown.ToString();
-                yield return new WaitForSeconds(1);
+                yield return WaitCache.Seconds(1);
             }
             UIHandler.Instance.GetButton(UIContent.Content.Speed).ButtonComponent.interactable = true;
             GameStatePanel.Instance.DisplayMessage("Wave Start");
@@ -134,7 +136,7 @@ public class LevelSpawner : MonoBehaviour
                     if (Countdown < 11)
                         GameSceneManager.Instance.TextCountdown.text = Countdown.ToString();
                     yield return new WaitUntil(() => !GameManager.Instance.GamePause);
-                    yield return new WaitForSeconds(1);
+                    yield return WaitCache.Seconds(1);
                 }
                 if (GameManager.Instance.GameOver) yield break;
                 GameStatePanel.Instance.DisplayMessage("Wave Start");
@@ -210,13 +212,13 @@ public class LevelSpawner : MonoBehaviour
             {
                 if (mobCount >= CurrentLevel.NumberOfEnemyPerGroup)
                 {
-                    yield return new WaitForSeconds(CurrentLevel.TimeToNextGroup);
+                    yield return WaitCache.Seconds(CurrentLevel.TimeToNextGroup);
                     mobCount = 0;
                 }
             }
             else
             {
-                yield return new WaitForSeconds(CurrentLevel.TimeToNextEnemy);
+                yield return WaitCache.Seconds(CurrentLevel.TimeToNextEnemy);
                 mobCount = 0;
             }
         }

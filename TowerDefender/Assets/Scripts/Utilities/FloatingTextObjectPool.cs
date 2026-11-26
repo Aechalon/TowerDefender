@@ -13,13 +13,22 @@ public class FloatingTextObjectPool : MonoBehaviour
     private async void Awake()
     {
         TextList = new List<TextMeshPro>();
+        TextMeshPro template = null;
         for (int i = 0; i < _numberOfText; i++)
         {
             float newPositionX = Random.Range(-_chaoticOffset.x, _chaoticOffset.x);
             float newPositionY = Random.Range(-_chaoticOffset.y, _chaoticOffset.y);
-            TextMeshPro text = (await AssetLoader.Instance.Spawn(GameResourcePath.FloatingTextPPath, parent: transform))
-                .GetComponent<TextMeshPro>();
- 
+            // One Addressables instantiate per pool; the rest are synchronous clones
+            TextMeshPro text;
+            if (template == null)
+            {
+                text = (await AssetLoader.Instance.Spawn(GameResourcePath.FloatingTextPPath, parent: transform))
+                    .GetComponent<TextMeshPro>();
+                template = text;
+            }
+            else
+                text = Instantiate(template, transform);
+
             text.rectTransform.localPosition = new Vector3(newPositionX, newPositionY, 0);
             text.fontSize = _textSize;
             TextList.Add(text);
@@ -43,7 +52,7 @@ public class FloatingTextObjectPool : MonoBehaviour
         if (CurrentText > TextList.Count-1)
             CurrentText = 0;
         TextList[CurrentText].color = critical ? Color.red : Color.white;
-        TextList[CurrentText].text = "-" + damage.ToString();
+        TextList[CurrentText].SetText("-{0}", damage); // no string allocation per hit
         TextList[CurrentText].gameObject.SetActive(true);
         CurrentText++;
     }

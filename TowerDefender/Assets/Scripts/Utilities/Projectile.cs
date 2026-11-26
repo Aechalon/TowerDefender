@@ -16,6 +16,10 @@ public class Projectile : MonoBehaviour
     public bool IsLive { get; private set; }
     public bool IsLinear;
 
+    // Set when owned by ProjectilePool; null for projectiles owned by a single caster
+    public string PoolKey { get; internal set; }
+    public bool InPool { get; internal set; }
+
     private Coroutine LifeSpanCoroutine;
 
     public void SetTargetMob(Mob targetMob) => TargetMob = targetMob;
@@ -42,6 +46,8 @@ public class Projectile : MonoBehaviour
 
     private void Awake()
     {
+        // Linear projectiles (arrows) move in Update and hit by distance, so their prefabs
+        // carry no Rigidbody or collider; only arcing ones (cannonballs) have a body
         Body = GetComponent<Rigidbody>();
     }
 
@@ -72,7 +78,13 @@ public class Projectile : MonoBehaviour
     {
         try
         {
-            yield return new WaitForSeconds(time);
+            yield return WaitCache.Seconds(time);
+            LifeSpanCoroutine = null;
+            if (PoolKey != null)
+            {
+                SetLiveProjectile(false);
+                yield break;
+            }
             transform.position = Origin;
         }
         finally
@@ -85,6 +97,12 @@ public class Projectile : MonoBehaviour
     {
         if (TargetMob == null) return;
         if (!IsLinear) return;
+        // Target died or went back to MobPool while this was in flight
+        if (TargetMob.Stats.HasDied || !TargetMob.gameObject.activeInHierarchy)
+        {
+            SetLiveProjectile(false);
+            return;
+        }
         if (Vector3.Distance(transform.position, Target) < DistanceHit)
         {
             TargetMob.TakeDamage(Mathf.RoundToInt(Damage), Critical);
@@ -138,8 +156,9 @@ public class Projectile : MonoBehaviour
     public void SetLiveProjectile(bool state)
     {
         gameObject.SetActive(state);
-        Body.constraints = state ?
-            RigidbodyConstraints.None : RigidbodyConstraints.FreezeAll;
+        if (Body != null)
+            Body.constraints = state ?
+                RigidbodyConstraints.None : RigidbodyConstraints.FreezeAll;
         IsLive = state;
         
         if (!state && LifeSpanCoroutine != null)
@@ -147,6 +166,9 @@ public class Projectile : MonoBehaviour
             StopCoroutine(LifeSpanCoroutine);
             LifeSpanCoroutine = null;
         }
+
+        if (!state && PoolKey != null)
+            ProjectilePool.Return(this);
     }
 
     public virtual void OnTriggerEnter(Collider other) { }

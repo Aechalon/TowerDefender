@@ -14,6 +14,7 @@ public class BaseHealthBar : MonoBehaviour
     {
         HealthSystem = new HealthSystem(baseHealth);
         Health = HealthSystem.GetHealth();
+        MaxHealth = baseHealth;
         HealthBarTransform = healthBarTransform.transform.GetChild(1).transform;
         HealthSystem.OnHealthChanged += HealthSystem_OnHealthChanged;
         return this;

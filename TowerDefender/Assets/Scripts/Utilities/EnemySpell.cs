@@ -36,7 +36,7 @@ public class EnemySpell : MonoBehaviour
         while (elapsedTime < DamageDuration)
         {
             gate.TakeDamage(Mathf.RoundToInt(Damage));
-            yield return new WaitForSeconds(0.1f);
+            yield return WaitCache.Seconds(0.1f);
             elapsedTime += 0.1f;
         }
     }

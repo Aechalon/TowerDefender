@@ -1,6 +1,5 @@
 using UnityEngine;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 
 public class MobPool : MonoBehaviour
@@ -142,7 +141,7 @@ public class MobPool : MonoBehaviour
             mob.gameObject.SetActive(true);
             mob.transform.SetPositionAndRotation(position, rotation);
 
-            mob.SetDestination(Castle.Instance.transform.position);
+            mob.StartPath();
         }
         catch
         {
@@ -199,14 +198,22 @@ public class MobPool : MonoBehaviour
         return _mobPools.ContainsKey(type) ? _mobPools[type].Count : 0;
     }
 
+    // Idle mobs only need releasing after MAX_INACTIVE_TIME, so checking once a second is plenty
+    private const float CleanupInterval = 1f;
+    private float _cleanupElapsed;
+    private readonly List<Mob> _mobsToRemove = new List<Mob>();
+
     private void Update()
     {
-        CleanupInactiveMobs();
+        _cleanupElapsed += Time.deltaTime;
+        if (_cleanupElapsed < CleanupInterval) return;
+        CleanupInactiveMobs(_cleanupElapsed);
+        _cleanupElapsed = 0;
     }
 
-    private void CleanupInactiveMobs()
+    private void CleanupInactiveMobs(float elapsed)
     {
-        List<Mob> mobsToRemove = new List<Mob>();
+        _mobsToRemove.Clear();
 
         foreach (var pool in _mobPools.Values)
         {
@@ -214,17 +221,12 @@ public class MobPool : MonoBehaviour
             {
                 if (!mob.gameObject.activeSelf)
                 {
-                    if (!_inactiveTimers.ContainsKey(mob))
-                    {
-                        _inactiveTimers[mob] = 0;
-                    }
+                    _inactiveTimers.TryGetValue(mob, out float idle);
+                    idle += elapsed;
+                    _inactiveTimers[mob] = idle;
 
-                    _inactiveTimers[mob] += Time.deltaTime;
-
-                    if (_inactiveTimers[mob] >= MAX_INACTIVE_TIME)
-                    {
-                        mobsToRemove.Add(mob);
-                    }
+                    if (idle >= MAX_INACTIVE_TIME)
+                        _mobsToRemove.Add(mob);
                 }
                 else
                 {
@@ -233,16 +235,20 @@ public class MobPool : MonoBehaviour
             }
         }
 
-        foreach (var mob in mobsToRemove)
-        {
+        foreach (var mob in _mobsToRemove)
             RemoveMobFromPool(mob);
-        }
     }
 
     private void RemoveMobFromPool(Mob mob)
     {
         Mob.MobType type = mob.Stats.Type;
-        _mobPools[type] = new Queue<Mob>(_mobPools[type].Where(m => m != mob));
+        // Rotate through the queue once, dropping this mob (no LINQ / new queue allocation)
+        Queue<Mob> pool = _mobPools[type];
+        for (int i = pool.Count; i > 0; i--)
+        {
+            Mob m = pool.Dequeue();
+            if (m != mob) pool.Enqueue(m);
+        }
         _inactiveTimers.Remove(mob);
         AssetLoader.Instance.Release(mob.gameObject);
     }

@@ -28,7 +28,7 @@ public class SpellMist : PlayerSpell
     {
         int vector = MistSpell.Attribute.MaxDamage;
         Vector3[] maxLocation = new Vector3[MistSpell.Attribute.Power];
-        for (int i = 0; i < MistSpell.Attribute.Power - 1; i++)
+        for (int i = 0; i < maxLocation.Length; i++)
             maxLocation[i] = originalPos + new Vector3(
                 Random.Range(-vector, vector),
                 Random.Range(-vector, vector),

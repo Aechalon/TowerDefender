@@ -9,10 +9,23 @@ using System.Collections;
 public class AssetLoader : MonoBehaviour
 {
     public static AssetLoader Instance;
-    private Dictionary<Object, AsyncOperationHandle> _handleCache = new Dictionary<Object, AsyncOperationHandle>();
+    // Loading the same asset twice returns the same object, so each key can own several handles
+    private Dictionary<Object, List<AsyncOperationHandle>> _handleCache = new Dictionary<Object, List<AsyncOperationHandle>>();
+
+    private void TrackHandle(Object asset, AsyncOperationHandle handle)
+    {
+        if (!_handleCache.TryGetValue(asset, out List<AsyncOperationHandle> handles))
+        {
+            handles = new List<AsyncOperationHandle>();
+            _handleCache[asset] = handles;
+        }
+        handles.Add(handle);
+    }
 
     public void Awake()
     {
+        // Lives on the persistent GameManager object; the duplicate in the next scene gets destroyed with it
+        if (Instance != null && Instance != this) return;
         Instance = this;
     }
 
@@ -24,7 +37,7 @@ public class AssetLoader : MonoBehaviour
         if (handle.Status == AsyncOperationStatus.Succeeded)
         {
             T result = handle.Result;
-            _handleCache[result] = handle;
+            TrackHandle(result, handle);
             return result;
         }
         return null;
@@ -47,7 +60,7 @@ public class AssetLoader : MonoBehaviour
         if (handle.Status == AsyncOperationStatus.Succeeded)
         {
             T result = handle.Result;
-            _handleCache[result] = handle;
+            TrackHandle(result, handle);
             return result;
         }
         return null;
@@ -69,7 +82,7 @@ public class AssetLoader : MonoBehaviour
         }
 
         GameObject result = handle.Result;
-        _handleCache[result] = handle;
+        TrackHandle(result, handle);
         return result;
     }
 
@@ -85,7 +98,7 @@ public class AssetLoader : MonoBehaviour
         if (handle.Status == AsyncOperationStatus.Succeeded)
         {
             GameObject result = handle.Result;
-            _handleCache[result] = handle;
+            TrackHandle(result, handle);
             return result;
         }
         return null;
@@ -99,7 +112,7 @@ public class AssetLoader : MonoBehaviour
         if (handle.Status == AsyncOperationStatus.Succeeded)
         {
             GameObject result = handle.Result;
-            _handleCache[result] = handle;
+            TrackHandle(result, handle);
             return result;
         }
         return null;
@@ -120,13 +133,16 @@ public class AssetLoader : MonoBehaviour
 
     private void ReleaseImmediate<T>(T asset) where T : Object
     {
-        if (_handleCache.TryGetValue(asset, out AsyncOperationHandle handle))
+        if (_handleCache.TryGetValue(asset, out List<AsyncOperationHandle> handles))
         {
+            AsyncOperationHandle handle = handles[handles.Count - 1];
+            handles.RemoveAt(handles.Count - 1);
             if (handle.IsValid())
             {
                 Addressables.Release(handle);
             }
-            _handleCache.Remove(asset);
+            if (handles.Count == 0)
+                _handleCache.Remove(asset);
         }
 
         if (asset is GameObject gameObject)
@@ -170,24 +186,36 @@ public class AssetLoader : MonoBehaviour
 
     public void ReleaseAllAssets()
     {
-        List<Object> assetsToRelease = new List<Object>(_handleCache.Keys);
-        foreach (var asset in assetsToRelease)
+        foreach (var entry in _handleCache)
         {
-            Release(asset);
+            // Objects already destroyed with the previous scene are skipped, as before
+            if (entry.Key == null) continue;
+
+            ReleaseHandles(entry.Value);
+            if (entry.Key is GameObject gameObject)
+                Destroy(gameObject);
         }
-        
+
         _handleCache.Clear();
     }
 
-    private void OnDestroy()
+    private void ReleaseHandles(List<AsyncOperationHandle> handles)
     {
-        foreach (var handle in _handleCache.Values)
+        foreach (var handle in handles)
         {
             if (handle.IsValid())
             {
                 Addressables.Release(handle);
             }
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+
+        foreach (var handles in _handleCache.Values)
+            ReleaseHandles(handles);
         _handleCache.Clear();
     }
 }

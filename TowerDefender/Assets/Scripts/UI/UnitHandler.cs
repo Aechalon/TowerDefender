@@ -9,6 +9,24 @@ public class UnitHandler : UnitUIHandler
     public int[] UnitCost { get; private set; }
     public TextMeshProUGUI[] BreakdownText { get; private set; }
     public TextWarning[] WarningText { get; private set; }
+
+    // Looked up once in Start; GetButton scans every UI element per call
+    private Button _addGateButton;
+    private Button _removeGateButton;
+    private Button _addArcherButton;
+    private Button _removeArcherButton;
+    private Button _addCannonButton;
+    private Button _removeCannonButton;
+    private Button _confirmButton;
+    private Button _archerHeroUpgradeButton;
+    private Button _bomberHeroUpgradeButton;
+    private Button _healerHeroUpgradeButton;
+    private UIToggle[] _heroToggle;
+
+    private static readonly string ArcherSpeedLabel = HeroSkill.Passive.ARCHER_SPEED.ToString().Replace('_', ' ');
+    private static readonly string CannonDamageLabel = HeroSkill.Passive.CANNON_DAMAGE.ToString().Replace('_', ' ');
+    private static readonly string GateHealthLabel = HeroSkill.Passive.GATE_HEALTH.ToString().Replace('_', ' ');
+
     public override void Start()
     {
         UIElement = GetComponentsInChildren<UnitHandlerElement>();
@@ -48,16 +66,37 @@ public class UnitHandler : UnitUIHandler
         SetAction(UnitHandlerElement.Content.ElementH, () => AddHero(2));
         SetAction(UnitHandlerElement.Content.ElementJ, () => ProceedCanvas());
         SetAction(UnitHandlerElement.Content.ElementL, () => Cancel());
-        GetButton(UnitHandlerElement.Content.ElementC).interactable = false;
+        _addGateButton = GetButton(UnitHandlerElement.Content.AddElementP);
+        _removeGateButton = GetButton(UnitHandlerElement.Content.RemoveElementP);
+        _addArcherButton = GetButton(UnitHandlerElement.Content.AddElementD);
+        _removeArcherButton = GetButton(UnitHandlerElement.Content.RemoveElementD);
+        _addCannonButton = GetButton(UnitHandlerElement.Content.AddElementE);
+        _removeCannonButton = GetButton(UnitHandlerElement.Content.RemoveElementE);
+        _confirmButton = GetButton(UnitHandlerElement.Content.ElementC);
+        _archerHeroUpgradeButton = GetButton(UnitHandlerElement.Content.ElementSubF);
+        _bomberHeroUpgradeButton = GetButton(UnitHandlerElement.Content.ElementSubG);
+        _healerHeroUpgradeButton = GetButton(UnitHandlerElement.Content.ElementSubH);
+
+        _confirmButton.interactable = false;
         HeroButton = new Button[] {
             GetButton(UnitHandlerElement.Content.ElementF),
             GetButton(UnitHandlerElement.Content.ElementG),
             GetButton(UnitHandlerElement.Content.ElementH)
         };
+        _heroToggle = new UIToggle[HeroButton.Length];
+        for (int i = 0; i < HeroButton.Length; i++)
+            _heroToggle[i] = HeroButton[i].GetComponentInChildren<UIToggle>();
         DisplayPlayerData();
         OnCostChanged += UpdateCanvas;
         Player.Instance.OnPurchase += UpdateCanvas;
 
+    }
+
+    private void OnDestroy()
+    {
+        OnCostChanged -= UpdateCanvas;
+        if (Player.Instance != null)
+            Player.Instance.OnPurchase -= UpdateCanvas;
     }
 
     public override void StartCanvas(Gate gate)
@@ -94,7 +133,7 @@ public class UnitHandler : UnitUIHandler
        
         DisplayPlayerData();
 
-        GetButton(UnitHandlerElement.Content.AddElementE).transform.parent.gameObject.SetActive(CurrentGate.IsLargeGate);
+        _addCannonButton.transform.parent.gameObject.SetActive(CurrentGate.IsLargeGate);
         int[] heroDeployCount = new int[3];
         for (int gateIndex = 0; gateIndex < Player.Instance.GateHero.Length; gateIndex++)
         {
@@ -141,9 +180,9 @@ public class UnitHandler : UnitUIHandler
         SetUnitHandlerText(UnitHandlerElement.Content.ElementF, heroAPassive);
         SetUnitHandlerText(UnitHandlerElement.Content.ElementG, heroBPassive);
         SetUnitHandlerText(UnitHandlerElement.Content.ElementH, heroCPassive);
-        SetUnitHandlerLegacyText(UnitHandlerElement.Content.ElementF, HeroSkill.Passive.ARCHER_SPEED.ToString().Replace('_', ' '));
-        SetUnitHandlerLegacyText(UnitHandlerElement.Content.ElementG, HeroSkill.Passive.CANNON_DAMAGE.ToString().Replace('_', ' '));
-        SetUnitHandlerLegacyText(UnitHandlerElement.Content.ElementH, HeroSkill.Passive.GATE_HEALTH.ToString().Replace('_', ' '));
+        SetUnitHandlerLegacyText(UnitHandlerElement.Content.ElementF, ArcherSpeedLabel);
+        SetUnitHandlerLegacyText(UnitHandlerElement.Content.ElementG, CannonDamageLabel);
+        SetUnitHandlerLegacyText(UnitHandlerElement.Content.ElementH, GateHealthLabel);
         base.DisplayPlayerData();
 
     }
@@ -183,30 +222,22 @@ public class UnitHandler : UnitUIHandler
         OnCostChanged();
     }
 
-    public int GetHeroUpgradeCost(Hero.GateHero hero, int level)
+    private static int UpgradeCost(int newLevel)
     {
         int costMultiplier = 100;
-        int currentHeroLevel = GateUnit.GetHeroLevel(hero) + level;
-        int newLevel = currentHeroLevel;
-        if (level == 0) return 0;
         return (newLevel * newLevel + 1) / 2 * costMultiplier;
     }
+    public int GetHeroUpgradeCost(Hero.GateHero hero, int level) => GetHeroUpgradeCost((int)hero, level);
     public int GetHeroUpgradeCost(int heroIndex, int level)
     {
-        int costMultiplier = 100;
-        int currentHeroLevel = GateUnit.GetHeroLevel(heroIndex) + level;
-        int newLevel = currentHeroLevel;
         if (level == 0) return 0;
-        return (newLevel * newLevel + 1) / 2 * costMultiplier;
-
+        return UpgradeCost(GateUnit.GetHeroLevel(heroIndex) + level);
     }
     public int GetGateUpgradeCost(int level)
     {
-        int costMultiplier = 100;
-        int currentGateLevel = Player.Instance.PlayerUnit[CurrentUnit.GateID].GateLevel + level;
-        int newLevel = currentGateLevel;
+        int newLevel = Player.Instance.PlayerUnit[CurrentUnit.GateID].GateLevel + level;
         if (newLevel == 0) return 0;
-        return (newLevel * newLevel + 1) / 2 * costMultiplier;
+        return UpgradeCost(newLevel);
     }
     public void ModifyArcherUnit(bool state)
     {
@@ -234,11 +265,12 @@ public class UnitHandler : UnitUIHandler
         OnCostChanged();
 
     }
-    public void CheckHeroToggle()
+    public void CheckHeroToggle() => SetHeroToggles(CurrentUnit.GateHero);
+
+    private void SetHeroToggles(Hero.GateHero activeHero)
     {
-        for (int i = 0; i < HeroButton.Length; i++)
-            HeroButton[i].GetComponentInChildren<UIToggle>()
-                 .ToggleComponent.interactable = (int)CurrentUnit.GateHero == i;
+        for (int i = 0; i < _heroToggle.Length; i++)
+            _heroToggle[i].ToggleComponent.interactable = (int)activeHero == i;
     }
 
     public void AddHeroLevel(Hero.GateHero hero)
@@ -397,12 +429,7 @@ public class UnitHandler : UnitUIHandler
             }
         }
     }
-    private void DisplayCurrentHero()
-    {
-        for (int i = 0; i < HeroButton.Length; i++)
-            HeroButton[i].GetComponentInChildren<UIToggle>()
-                 .ToggleComponent.interactable = (int)NewUnit.GateHero == i;
-    }
+    private void DisplayCurrentHero() => SetHeroToggles(NewUnit.GateHero);
     public override void Cancel()
     {
         ResetCanvas();
@@ -437,37 +464,37 @@ public class UnitHandler : UnitUIHandler
 
         bool checkValidTransaction = checkBalance;
 
-        GetButton(UnitHandlerElement.Content.AddElementD).interactable = checkArcherCount
+        _addArcherButton.interactable = checkArcherCount
             && checkBalance && difference >= Unit.Archer.BaseCost;
-        GetButton(UnitHandlerElement.Content.AddElementE).interactable = checkCannonCount
+        _addCannonButton.interactable = checkCannonCount
             && checkBalance && difference >= Unit.Cannon.BaseCost;
 
-        GetButton(UnitHandlerElement.Content.RemoveElementD).interactable = NewUnit.Archers > 0;
-        GetButton(UnitHandlerElement.Content.RemoveElementE).interactable = NewUnit.Cannons > 0;
-        GetButton(UnitHandlerElement.Content.AddElementP).interactable = checkBalance
+        _removeArcherButton.interactable = NewUnit.Archers > 0;
+        _removeCannonButton.interactable = NewUnit.Cannons > 0;
+        _addGateButton.interactable = checkBalance
             && difference >= GetGateUpgradeCost(NewUnit.GateLevel);
 
-        GetButton(UnitHandlerElement.Content.RemoveElementP).interactable =
+        _removeGateButton.interactable =
           (NewUnit.GateLevel + CurrentUnit.GateLevel) > CurrentUnit.GateLevel;
 
         int archerHeroIndex = (int)Hero.GateHero.ArcherHero;
         int bomberHeroIndex = (int)Hero.GateHero.BomberHero;
         int healerHeroIndex = (int)Hero.GateHero.HealerHero;
 
-        GetButton(UnitHandlerElement.Content.ElementSubF).interactable = checkBalance
+        _archerHeroUpgradeButton.interactable = checkBalance
             && difference >= GetHeroUpgradeCost(Hero.GateHero.ArcherHero, CurrentUnit.GateLevel)
             && !Player.Instance.DeadHero[archerHeroIndex]
             && HeroDeployed[(int)Hero.GateHero.ArcherHero];
-        GetButton(UnitHandlerElement.Content.ElementSubG).interactable = checkBalance
+        _bomberHeroUpgradeButton.interactable = checkBalance
             && difference >= GetHeroUpgradeCost(Hero.GateHero.BomberHero, CurrentUnit.GateLevel)
             && !Player.Instance.DeadHero[bomberHeroIndex]
             && HeroDeployed[(int)Hero.GateHero.BomberHero];
-        GetButton(UnitHandlerElement.Content.ElementSubH).interactable = checkBalance
+        _healerHeroUpgradeButton.interactable = checkBalance
             && difference >= GetHeroUpgradeCost(Hero.GateHero.HealerHero, CurrentUnit.GateLevel)
             && !Player.Instance.DeadHero[healerHeroIndex]
             && HeroDeployed[(int)Hero.GateHero.HealerHero];
 
-        GetButton(UnitHandlerElement.Content.ElementC).interactable = checkValidTransaction;
+        _confirmButton.interactable = checkValidTransaction;
 
         int archerHeroLevel =
         HeroUpgrade[archerHeroIndex] + GateUnit.GetHeroLevel(Hero.GateHero.ArcherHero);
@@ -484,7 +511,7 @@ public class UnitHandler : UnitUIHandler
         SetUnitHandlerText(UnitHandlerElement.Content.ElementSubH, healerHeroLevel.ToString());
 
 
-        UpdateBreakdown(UnitCost);
+        // CostEstimation fills the breakdown; a separate UpdateBreakdown(UnitCost) was overwritten straight away
         CostEstimation();
         SetUnitHandlerText(UnitHandlerElement.Content.ElementI, TotalCost.ToString());
     }
@@ -536,8 +563,8 @@ public class UnitHandler : UnitUIHandler
     public void ResetCanvas()
     {
         SetUnitHandlerText(UnitHandlerElement.Content.ElementI, string.Empty);
-        GetButton(UnitHandlerElement.Content.ElementC).interactable = false;
-        UnitCost = new int[BreakdownText.Length];
+        _confirmButton.interactable = false;
+        System.Array.Clear(UnitCost, 0, UnitCost.Length);
         CurrentGate = null;
     }
 

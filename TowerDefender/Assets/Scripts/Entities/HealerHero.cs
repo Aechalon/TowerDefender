@@ -18,7 +18,7 @@ public class HealerHero : HeroUnit
     public override void ActivateSkillType()
     {
         AOEProjectile.gameObject.SetActive(true);
-        int level = GateUnit.GetHeroLevel(Hero.GateHero.ArcherHero);
+        int level = GateUnit.GetHeroLevel(HeroType);
         level = level == 0 ? 1 : level;
         float totalDamage;
         Vector3 targetPos = TargetMob.transform.position;

@@ -8,7 +8,7 @@ public class Unit
         Speed = 1,
         AttackSpeed = 2,
         AttackRange = 15,
-        Damage = 50,
+        Damage = 75,
         BaseDamageUpgradeCost = 100,
         BaseSpeedUpgradeCost = 500,
         BaseCost = 20
@@ -21,7 +21,7 @@ public class Unit
         Speed = 0,
         AttackSpeed = 5,
         AttackRange = 12,
-        Damage = 80,
+        Damage = 120,
         BaseDamageUpgradeCost = 100,
         BaseSpeedUpgradeCost = 500,
         BaseCost = 30

@@ -4,6 +4,11 @@ using UnityEngine;
 public class WallMountManager : MonoBehaviour
 {
     public static WallMountManager Instance;
+    public const int DefaultMaxArchers = 10;
+
+    [Tooltip("Max archers each child WallMount can hold")]
+    [Min(0)] public int MaxArchersPerMount = DefaultMaxArchers;
+
     public Color32 DefaultColor;
     public byte MaxTransparency = 100;
     public Material WallMountMaterial;

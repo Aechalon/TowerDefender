@@ -26,9 +26,11 @@ public class ArcherHero : HeroUnit
         Mob highestHPMob = null;
         foreach (Gate gate in Player.Instance.Gate)
         {
+            // Levels with fewer than 4 gates leave empty slots; fallen gates are destroyed
+            if (gate == null) continue;
             foreach (Mob mob in gate.TargetPool)
             {
-                if (mob == null || !mob.gameObject.activeSelf) continue;
+                if (mob == null || !mob.gameObject.activeSelf || mob.Stats.HasDied) continue;
 
                 if (highestHPMob == null)
                     highestHPMob = mob;
@@ -38,6 +40,7 @@ public class ArcherHero : HeroUnit
         }
         if (TargetPool.Count < 1) return;
         highestHPMob = highestHPMob == null ? PickTargetFromPool() : highestHPMob;
+        if (highestHPMob == null) return;
         Vector3 newTargetPosition = highestHPMob.transform.position;
         int numberOfArrows = Stats.Level + 2;
         

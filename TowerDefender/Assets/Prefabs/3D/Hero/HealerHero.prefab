@@ -9,7 +9,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5587306578702181586}
-  - component: {fileID: 340176940442493166}
   - component: {fileID: 1969470720302336769}
   m_Layer: 13
   m_Name: HealerHero
@@ -34,29 +33,6 @@ Transform:
   - {fileID: 8529973055006781642}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!136 &340176940442493166
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7341379216050210316}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 1
-  m_Height: 2
-  m_Direction: 1
-  m_Center: {x: 0, y: 1.25, z: 0}
 --- !u!114 &1969470720302336769
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -101,13 +77,6 @@ MonoBehaviour:
     HasDied: 0
     MovementStopped: 0
   TargetPool: []
-  SFXShoot: {fileID: 0}
-  SFXDie: {fileID: 0}
-  VFXRegen: {fileID: 0}
-  VFXShoot: {fileID: 0}
-  AILerp: {fileID: 0}
-  Patrol: {fileID: 0}
-  Animator: {fileID: 0}
   HeroType: 0
 --- !u!1001 &8208430659147421473
 PrefabInstance:

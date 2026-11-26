@@ -9,9 +9,10 @@ public class MeleeBoss : Boss
         EnemyUnit = Player.Instance.PlayerUnit[gate.GateID];
         SetTargetGate(gate);
 
-        StartCoroutine(IETargetChecker(gate.transform, 1f));
+        StartTargetChecker(gate.transform, 1f);
 
         WaitForSeconds attackDelay = new WaitForSeconds(Stats.AttackSpeed);
+        WaitForSeconds attackRecovery = new WaitForSeconds(Stats.AttackSpeed / 2);
         transform.LookAt(TargetGate.transform.position);
         while (Stats.IsAttacking && TargetGate != null
             && !Stats.HasDied)
@@ -26,12 +27,12 @@ public class MeleeBoss : Boss
 
             if (TargetGate.HealthBar == null)
                 break;
-            yield return new WaitUntil(() => !Stats.Attacked);
+            yield return WaitForAttackReset;
             Stats.Attacked = true;
             Attack(Stats.IsWithinRange);
             if (VFXAttack != null)
                 VFXAttack.Stop();
-            yield return new WaitForSeconds(Stats.AttackSpeed / 2);
+            yield return attackRecovery;
         }
 
         ContinueDestination();
@@ -51,7 +52,7 @@ public class MeleeBoss : Boss
         
         Vector3 spawnArea = TargetGate.transform.position + AttackOffset;
         VFXPassive.Play();
-        yield return new WaitForSeconds(delay);
+        yield return WaitCache.Seconds(delay);
         if (TargetGate == null) yield break;
         AOESkill.gameObject.SetActive(true);
         AOESkill.transform.position = spawnArea;
@@ -74,7 +75,7 @@ public class MeleeBoss : Boss
         PlayAnimator(CharacterAnimationState.Anim.Taunt);
         
         // Wait for taunt duration based on boss stats
-        yield return new WaitForSeconds(Stats.PassiveDuration);
+        yield return WaitCache.Seconds(Stats.PassiveDuration);
         
         DisableMovement(false);
         PassiveCol.gameObject.SetActive(false);

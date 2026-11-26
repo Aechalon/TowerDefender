@@ -6,38 +6,40 @@ public class WaveGenerator : MonoBehaviour
     [SerializeField] private Mob[] mobPrefabs; // Assign your mob prefabs in the inspector
                                                // Add these configuration variables
     [Header("Wave Configuration")]
-    [SerializeField] private int baseMobCount = 20;              // Starting number of mobs
-    [SerializeField] private float difficultyScaling = 0.1f;    // How much difficulty increases per wave
+    [SerializeField] private int baseMobCount = 20;              // Starting number of mobs at Difficulty 1
 
     [Header("Boss Configuration")]
     [SerializeField] private bool includeBossInWaves = true;
     [SerializeField] private int bossSpawnInterval = 5;  // Spawn boss every X waves
-    [SerializeField] private float bossHealthMultiplier = 2f;  // Boss health multiplier
     [SerializeField] private int minMobsWithBoss = 10;  // Minimum regular mobs with boss
     [SerializeField] private int maxBossesPerWave = 2;  // Maximum number of bosses that can appear in a wave
 
     [Header("Mob Variety")]
     [SerializeField] private int maxMobTypesPerWave = 3;  // Maximum different types of regular mobs per wave
-    [SerializeField] private float eliteMobChance = 0.2f; // Chance for stronger mob variants
 
-    public void Start()
+    // Called by LevelSpawner before it generates or reads waves. This used to run in
+    // Start, which Unity could call after LevelSpawner.Start had already used the
+    // inspector defaults instead of the level's difficulty and mobs.
+    public void SetLevel(Level levelData)
     {
-        difficultyScaling = LevelManager.Instance.CurrentLevel.Difficulty;
-        Mob[] levelMobs = LevelManager.Instance.CurrentLevel.MobPrefabs;
-        if (levelMobs.Length < 1) return;
+        Mob[] levelMobs = levelData.MobPrefabs;
+        if (levelMobs == null || levelMobs.Length < 1) return;
         mobPrefabs = levelMobs;
     }
+
     public Wave[] GenerateWaves(Level levelData)
     {
         Wave[] waves = new Wave[levelData.NumberOfWaves];
+        float difficulty = levelData.Difficulty;
 
         for (int waveIndex = 0; waveIndex < levelData.NumberOfWaves; waveIndex++)
         {
-            float difficultyMultiplier = 1f + (waveIndex * difficultyScaling);
-            
-            // Calculate base mob count and clamp it to MaxMobsPerWave
-            int mobCount = Mathf.Min(
-                Mathf.RoundToInt(baseMobCount + (waveIndex * levelData.MobIncreasePerWave) * difficultyMultiplier),
+            float difficultyMultiplier = 1f + (waveIndex * difficulty);
+
+            // Difficulty also scales the starting count; at Difficulty 1 this matches the old formula
+            int mobCount = Mathf.Clamp(
+                Mathf.RoundToInt(baseMobCount * difficulty + (waveIndex * levelData.MobIncreasePerWave) * difficultyMultiplier),
+                1,
                 levelData.MaxMobsPerWave
             );
             
@@ -63,15 +65,9 @@ public class WaveGenerator : MonoBehaviour
                 {
                     int randomIndex = Random.Range(0, availableBosses.Count);
                     Mob bossMob = availableBosses[randomIndex];
-                    
+
                     if (bossMob != null)
-                    {
-                        // Scale boss stats based on wave number
-                        Entity boss = bossMob.Stats;
-                        boss.Health = Mathf.RoundToInt(boss.Health * 
-                            bossHealthMultiplier * (1 + waveIndex * 0.1f));
                         waveMobs.Add(bossMob);
-                    }
                     
                     availableBosses.RemoveAt(randomIndex);
                 }
@@ -85,22 +81,10 @@ public class WaveGenerator : MonoBehaviour
             {
                 // Randomly select from the wave's mob types
                 Mob.MobType selectedType = selectedMobTypes[Random.Range(0, selectedMobTypes.Count)];
-                
-                // Chance for elite variant
-                bool isElite = Random.value < eliteMobChance;
-                
+
                 Mob selectedMob = GetMobOfType((int)selectedType);
                 if (selectedMob != null)
-                {
-                    if (isElite)
-                    {
-                        // Enhance elite mob stats
-                        Entity eliteStats = selectedMob.Stats;
-                        eliteStats.Health = Mathf.RoundToInt(eliteStats.Health * 1.5f);
-                        eliteStats.Damage = Mathf.RoundToInt(eliteStats.Damage * 1.3f);
-                    }
                     waveMobs.Add(selectedMob);
-                }
             }
 
             waves[waveIndex] = new Wave { Mobs = waveMobs.ToArray() };

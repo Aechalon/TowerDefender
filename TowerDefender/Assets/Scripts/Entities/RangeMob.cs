@@ -18,7 +18,7 @@ public class RangeMob : Mob
         EnemyUnit = Player.Instance.PlayerUnit[gate.GateID];
         SetTargetGate(gate);
 
-        StartCoroutine(IETargetChecker(gate.transform, 1f));
+        StartTargetChecker(gate.transform, 1f);
 
         WaitForSeconds attackDelay = new WaitForSeconds(Stats.AttackSpeed);
         transform.LookAt(TargetGate.transform.position);
@@ -37,7 +37,7 @@ public class RangeMob : Mob
 
             if (TargetGate.HealthBar == null)
                 break;
-            yield return new WaitUntil(() => !Stats.Attacked);
+            yield return WaitForAttackReset;
             Stats.Attacked = true;
             Attack(Stats.IsWithinRange);
             if (VFXAttack != null)
