@@ -18,6 +18,7 @@ public class MobPathManager : MonoBehaviour
         public Vector3[] Points;
     }
 
+   
     public static MobPathManager Instance { get; private set; }
 
     [Header("Endpoints")]
@@ -38,6 +39,9 @@ public class MobPathManager : MonoBehaviour
     public bool GenerateFarthestPath = true;
     [Tooltip("Chance (0-1) that a spawned mob takes the farthest path instead of a normal one")]
     [Range(0, 1)] public float FarthestPathChance = .25f;
+
+    // Zones made before NoPathZone existed; the inspector converts them to NoPathZone components
+    [SerializeField, HideInInspector] private List<Transform> ExcludedAreas = new List<Transform>();
 
     [Header("Storage")]
     [Tooltip("Asset the baked paths are saved into and read from. Leave empty to keep them on this component.")]
@@ -157,16 +161,26 @@ public class MobPathManager : MonoBehaviour
     {
         astar.Scan();
 
-        // Flatten the graph into arrays so the search doesn't touch A* internals
+        // Flatten the graph into arrays so the search doesn't touch A* internals.
+        // Nodes inside a No-Path Zone are left out, so no route (or detour target) can use them.
+        NoPathZone[] zones = SceneZones();
         List<GraphNode> nodes = new List<GraphNode>();
+        int excluded = 0;
         foreach (NavGraph graph in astar.data.graphs)
             if (graph != null)
-                graph.GetNodes(node => { if (node.Walkable) nodes.Add(node); });
+                graph.GetNodes(node =>
+                {
+                    if (!node.Walkable) return;
+                    if (IsExcluded(zones, (Vector3)node.position)) { excluded++; return; }
+                    nodes.Add(node);
+                });
         if (nodes.Count == 0)
         {
-            Debug.LogError("MobPathManager: the A* graph has no walkable nodes.", this);
+            Debug.LogError("MobPathManager: the A* graph has no walkable nodes outside the No-Path Zones.", this);
             return;
         }
+        if (excluded > 0)
+            Debug.Log($"MobPathManager: skipped {excluded} node(s) inside {zones.Length} No-Path Zone(s).", this);
 
         Dictionary<GraphNode, int> indexOf = new Dictionary<GraphNode, int>(nodes.Count);
         Vector3[] positions = new Vector3[nodes.Count];
@@ -234,6 +248,49 @@ public class MobPathManager : MonoBehaviour
         Paths.Clear();
         FarthestRoute = new MobPath();
         SaveStorage();
+    }
+
+    // Every active NoPathZone in this manager's scene, wherever it sits in the hierarchy
+    private NoPathZone[] SceneZones()
+    {
+        List<NoPathZone> zones = new List<NoPathZone>();
+        foreach (NoPathZone zone in FindObjectsByType<NoPathZone>(FindObjectsSortMode.None))
+            if (zone.gameObject.scene == gameObject.scene)
+                zones.Add(zone);
+        return zones.ToArray();
+    }
+
+    private static bool IsExcluded(NoPathZone[] zones, Vector3 point)
+    {
+        foreach (NoPathZone zone in zones)
+            if (zone.Contains(point))
+                return true;
+        return false;
+    }
+
+    // Adds a child zone and selects it for moving/scaling into place
+    public void AddExcludedArea()
+    {
+        GameObject zone = new GameObject($"NoPathZone {SceneZones().Length + 1}", typeof(NoPathZone));
+        Undo.RegisterCreatedObjectUndo(zone, "Add No-Path Zone");
+        zone.transform.SetParent(transform, false);
+        // Start near the castle, where walled-off gaps usually are
+        zone.transform.position = Destination != null ? Destination.position : transform.position;
+        zone.transform.localScale = new Vector3(4, 4, 4);
+        Selection.activeGameObject = zone;
+    }
+
+    // Zones made with the first version of the button were plain transforms in a list;
+    // give them the NoPathZone component so they (and their duplicates) are found like the rest
+    public void UpgradeLegacyZones()
+    {
+        if (ExcludedAreas.Count == 0) return;
+        foreach (Transform area in ExcludedAreas)
+            if (area != null && !area.TryGetComponent(out NoPathZone _))
+                Undo.AddComponent<NoPathZone>(area.gameObject);
+        Undo.RecordObject(this, "Upgrade No-Path Zones");
+        ExcludedAreas.Clear();
+        EditorUtility.SetDirty(this);
     }
 
     // Creates a MobPathData asset, copies the paths already on this component into it and assigns it
@@ -513,6 +570,7 @@ public class MobPathManagerEditor : Editor
         DrawDefaultInspector();
 
         MobPathManager manager = (MobPathManager)target;
+        manager.UpgradeLegacyZones();
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("Baked paths", manager.PathCount.ToString());
         using (new EditorGUILayout.HorizontalScope())
@@ -522,6 +580,10 @@ public class MobPathManagerEditor : Editor
             if (GUILayout.Button("Clear"))
                 manager.ClearPaths();
         }
+        if (GUILayout.Button("Add No-Path Zone"))
+            manager.AddExcludedArea();
+        EditorGUILayout.HelpBox("No-Path Zones: every object with a NoPathZone component in this scene is used. " +
+            "Duplicate one (Ctrl+D) to add more.", MessageType.None);
 
         if (manager.PathData == null)
         {
