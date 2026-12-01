@@ -8,13 +8,7 @@ public class GameSettings : MonoBehaviour
 
     #region GateSettings
     public static Vector3 GateColliderOffset = new Vector3(0, -.3f, 0);
-    public static Vector3 CannonScaleOffset = new Vector3(2, 2, 2);
     public static Vector3 ArcherScaleOffset = new Vector3(.2f, .2f, .2f);
-    public static Vector3[] CannonPositionOffset = new Vector3[2]
-    {
-        new Vector3(-14f, 10, -1.5f),
-        new Vector3(14f, 10, -1.5f)
-    };
     public static float GateArcherSpacing = .3f;
     public static float MovementSpeedMultiplier = .6f;
     public static Vector2 GateArcherSpawnMargin = new Vector2(1.3f, .15f);

@@ -26,8 +26,8 @@ public class ArcherHero : HeroUnit
         Mob highestHPMob = null;
         foreach (Gate gate in Player.Instance.Gate)
         {
-            // Levels with fewer than 4 gates leave empty slots; fallen gates are destroyed
-            if (gate == null) continue;
+            // Levels with fewer than 4 gates leave empty slots; fallen gates stay but are dead
+            if (gate == null || gate.IsDead) continue;
             foreach (Mob mob in gate.TargetPool)
             {
                 if (mob == null || !mob.gameObject.activeSelf || mob.Stats.HasDied) continue;

@@ -63,7 +63,7 @@ public class ArcherUnit : BaseGateUnit
                 break;
             }
 
-            TargetMob = PickTargetFromPool();
+            TargetMob = AcquireTarget();
 
             if(TargetMob != null)
             {

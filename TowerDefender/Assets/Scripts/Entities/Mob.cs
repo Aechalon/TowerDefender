@@ -10,7 +10,6 @@ public class Mob : MonoBehaviour
     #endregion
 
     [Header("Status")]
-
     public Entity Stats;
 
     public Vector3 AttackOffset;

@@ -34,6 +34,24 @@ public class Gate : MonoBehaviour
     public List<Mob> TargetPool { get; private set; }
     public AudioSource SFXDie { get; private set; }
 
+    [Header("Targeting")]
+    [Tooltip("On: each archer and cannon picks its own target from this gate's enemy list " +
+             "(the closest one it can reach) and stays on it until it dies or leaves the list.\n" +
+             "Off: every shot picks a random enemy from the list.")]
+    [SerializeField] private bool _unitsPickOwnTarget = true;
+    public bool UnitsPickOwnTarget => _unitsPickOwnTarget;
+
+    // Assigned in the prefab so the gate does not depend on child order
+    [Header("References")]
+    [SerializeField] private MeshFilter _meshFilter;
+    [SerializeField] private Transform _heroPatrolRoot;
+    [SerializeField] private Transform _archerPlatform;
+    [SerializeField] private Transform _flagParent;
+    [Tooltip("One per cannon slot. Cannons are parented here, so the point's scale sets the cannon's size")]
+    [SerializeField] private Transform[] _cannonPoints;
+    [Tooltip("Collider the player clicks to open the gate panel")]
+    [SerializeField] private Collider _bodyCollider;
+
     private Coroutine targetPoolCheckCoroutine;
     private static readonly WaitForSeconds EmptyPoolCheckInterval = new WaitForSeconds(1f);
     private static readonly WaitForSeconds PoolCheckInterval = new WaitForSeconds(3f);
@@ -41,10 +59,10 @@ public class Gate : MonoBehaviour
     private void Awake()
     {
         TargetPool = new List<Mob>();
-        Transform flagParent = transform.GetChild(3);
-        FlagTransform = new Transform[flagParent.childCount];
-        for (int i = 0; i < flagParent.childCount; i++)
-            FlagTransform[i] = flagParent.GetChild(i);
+        GateMeshFilter = _meshFilter;
+        FlagTransform = new Transform[_flagParent.childCount];
+        for (int i = 0; i < _flagParent.childCount; i++)
+            FlagTransform[i] = _flagParent.GetChild(i);
     }
 
     private async void Start()
@@ -60,7 +78,6 @@ public class Gate : MonoBehaviour
 
     private async Task RetrieveGateData()
     {
-        GateMeshFilter = transform.GetChild(0).GetComponent<MeshFilter>();
         Transform healthBarTransform = (await AssetLoader.Instance.Spawn(GameResourcePath.HealthBarPPath,
             new Vector3(0,-10,0),
             Quaternion.identity, null)).transform;
@@ -136,8 +153,7 @@ public class Gate : MonoBehaviour
     }
     public async void CheckGateHero()
     {
-        // Gate already destroyed (its component is removed on death)
-        if (this == null) return;
+        if (IsDead) return;
 
         Hero.GateHero wanted = Player.Instance.PlayerUnit[GateID].GateHero;
         if (HeroUnit != null && HeroUnit.HeroType == wanted) return;
@@ -201,7 +217,7 @@ public class Gate : MonoBehaviour
         if (HeroUnit != null && HeroUnit.HeroType == wanted)
             return HeroUnit.gameObject;
 
-        Transform patrolRoot = transform.GetChild(1);
+        Transform patrolRoot = _heroPatrolRoot;
         Vector3 spawnPosition = patrolRoot.position + new Vector3(0, .04f, 0);
         HeroUnit hero = await GateUnitPool.Instance.GetHero(wanted, spawnPosition);
 
@@ -242,7 +258,13 @@ public class Gate : MonoBehaviour
         for (int i = 0; i < Player.Instance.PlayerUnit[GateID].Cannons; i++ )
         {
             if (Cannon[i] != null) continue;
-            CannonUnit cannon = await GateUnitPool.Instance.Get<CannonUnit>(GameResourcePath.CannonPPath, transform.position, transform.rotation, transform);
+            if (_cannonPoints == null || i >= _cannonPoints.Length)
+            {
+                Debug.LogWarning($"{name} has no cannon point for cannon {i}", this);
+                return;
+            }
+            Transform point = _cannonPoints[i];
+            CannonUnit cannon = await GateUnitPool.Instance.Get<CannonUnit>(GameResourcePath.CannonPPath, point.position, point.rotation, point);
             if (cannon == null) continue;
             if (this == null || IsDead)
             {
@@ -250,8 +272,6 @@ public class Gate : MonoBehaviour
                 return;
             }
             cannon.SetGate(this);
-            cannon.transform.localPosition +=  GameSettings.CannonPositionOffset[i];
-            cannon.transform.localScale +=  GameSettings.CannonScaleOffset;
             Cannon[i] = cannon;
         }
     }
@@ -274,7 +294,7 @@ public class Gate : MonoBehaviour
         {
             if (Archer[i] != null) continue;
 
-            Transform platform = transform.GetChild(2);
+            Transform platform = _archerPlatform;
             float spacing = Random.Range(0,  GameSettings.GateArcherSpacing);
             float xRange = Random.Range( GameSettings.GateArcherSpawnMargin.x, - GameSettings.GateArcherSpawnMargin.x);
             float zRange = Random.Range(0, - GameSettings.GateArcherSpawnMargin.y);
@@ -298,6 +318,8 @@ public class Gate : MonoBehaviour
     #region Health
     public void TakeDamage(int damage)
     {
+        // The gate stays in the scene after it dies, so mobs may still hold it as a target
+        if (IsDead) return;
         HealthBar.TakeDamage(damage);
         Health = HealthBar.GetHealth();
         DamageTaken += damage;
@@ -367,20 +389,26 @@ public class Gate : MonoBehaviour
                 AssetLoader.Instance.Release(clip, clip.loadState == AudioDataLoadState.Loaded ? clip.length : 3f);
         }
 
-        HealthBarTransform.gameObject.SetActive(false);
-        GateCollider.gameObject.SetActive(false);
-        GetComponent<BoxCollider>().enabled = false;
-        
-        Destroy(transform.GetComponent<Rigidbody>());
+        // Disabled, not destroyed: the gate object and its references stay valid
+        if (HealthBarTransform != null)
+            HealthBarTransform.gameObject.SetActive(false);
+        if (GateCollider != null)
+            GateCollider.gameObject.SetActive(false);
+        if (_bodyCollider != null)
+            _bodyCollider.enabled = false;
+        if (TryGetComponent(out Rigidbody body))
+            body.detectCollisions = false;
+
+        TargetPool.Clear();
         DestroyArchers();
-        DestroyCannons();   
+        DestroyCannons();
         DestroyGateFlag();
 
         if (Player.Instance.GateHero[GateID] != null)
-        Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().Die();
-        if(!IsLargeGate)
-        transform.GetChild(1).gameObject.SetActive(false);
-        Destroy(this);
+            Player.Instance.GateHero[GateID].GetComponent<HeroUnit>().Die();
+        if (!IsLargeGate)
+            _heroPatrolRoot.gameObject.SetActive(false);
+        enabled = false;
     }
     private void DestroyGateFlag()
     {

@@ -66,7 +66,7 @@ public class CannonUnit : BaseGateUnit
         {
 
             yield return AimDelay;
-            TargetMob = PickTargetFromPool();
+            TargetMob = AcquireTarget();
 
             if (!Stats.IsAttacking)
             {

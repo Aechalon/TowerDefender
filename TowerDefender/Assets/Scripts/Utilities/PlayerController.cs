@@ -75,13 +75,20 @@ public class PlayerController : MonoBehaviour
 
         _ray = Camera.main.ScreenPointToRay(PlayerInput.UI.Touch.ReadValue<Vector2>());
 
-        if (Physics.Raycast(_ray, out _hit, 1000, ~_ignoreLayers))
+        // Triggers are detection ranges (gate mob sphere, unit attack range), not things to click
+        if (Physics.Raycast(_ray, out _hit, 1000, ~_ignoreLayers, QueryTriggerInteraction.Ignore))
         {
             // Debug.Log(_hit.transform.name);
             ProcessRayCastHit(_hit);
         }
          
         
+    }
+
+    private static Gate GetClickedGate(Collider collider)
+    {
+        Gate gate = collider.GetComponentInParent<Gate>();
+        return gate != null && !gate.IsDead ? gate : null;
     }
 
     private void ProcessRayCastHit(RaycastHit hit)
@@ -96,7 +103,7 @@ public class PlayerController : MonoBehaviour
 
         switch (true)
         {
-            case bool _ when hit.collider.TryGetComponent(out Gate gate)
+            case bool _ when GetClickedGate(hit.collider) is Gate gate
             && !PlayerSpellManager.Instance.UsedTargetSpell:
                 GameSceneManager.Instance.OpenHandler(gate, true);
                 break;
@@ -107,7 +114,7 @@ public class PlayerController : MonoBehaviour
                 GameSceneManager.Instance.OpenWallMount(wallMount);
                 break;
 
-            case bool _ when hit.collider.TryGetComponent(out Castle castle)
+            case bool _ when hit.collider.GetComponentInParent<Castle>() is Castle castle
             && !PlayerSpellManager.Instance.UsedTargetSpell:
                 GameSceneManager.Instance.OpenCastleHandler(true);
                 break;

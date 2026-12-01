@@ -370,6 +370,40 @@ public class BaseGateUnit : MonoBehaviour
 
     }
 
+    // Target for the next shot. Units on a gate with UnitsPickOwnTarget keep their current
+    // target while it is valid, otherwise take the closest reachable enemy on the gate's list.
+    // Everyone else (mode off, or wall-mount units with no gate) picks at random.
+    protected Mob AcquireTarget()
+    {
+        if (Gate == null || !Gate.UnitsPickOwnTarget)
+            return PickTargetFromPool();
+
+        if (IsValidTarget(TargetMob))
+            return TargetMob;
+
+        TargetPool.RemoveAll(target => target == null || target.Stats.Health <= 0);
+
+        Mob closest = null;
+        float closestSqr = float.MaxValue;
+        Vector3 position = transform.position;
+        foreach (Mob mob in TargetPool)
+        {
+            if (!mob.gameObject.activeSelf || !IsInRange(mob.transform.position)) continue;
+            float sqr = (mob.transform.position - position).sqrMagnitude;
+            if (sqr >= closestSqr) continue;
+            closestSqr = sqr;
+            closest = mob;
+        }
+        return closest;
+    }
+
+    private bool IsValidTarget(Mob mob) =>
+        mob != null
+        && mob.gameObject.activeSelf
+        && mob.Stats.Health > 0
+        && TargetPool.Contains(mob)
+        && IsInRange(mob.transform.position);
+
     public void ResetAttack() { }
 
     private void OnTriggerEnter(Collider other)
